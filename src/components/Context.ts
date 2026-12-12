@@ -36,7 +36,7 @@ export default class Context extends LitElement {
     override render(): TemplateResult<1> {
         const order = getWeekdayOrder(this.firstDayOfWeek);
         return html` <div>
-            ${order.map((luxonDay) => html`<span>${getLocalizedWeekdayShort(luxonDay, this.locale)}</span>`)}
+            ${order.map((isoDay) => html`<span>${getLocalizedWeekdayShort(isoDay, this.locale)}</span>`)}
         </div>`;
     }
 }

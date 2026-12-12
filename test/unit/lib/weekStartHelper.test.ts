@@ -30,6 +30,32 @@ describe('weekStartHelper', () => {
             }
         });
 
+        it('aligns the active date and month start for every configured week start', () => {
+            // Expected weekdays use Sunday = 0. Check the first of the month
+            // separately: its weekday need not be the active date's weekday.
+            for (const [year, month, day, weekday, firstWeekday] of [
+                [1, 1, 1, 1, 1],
+                [4, 2, 29, 0, 0],
+                [42, 3, 1, 6, 6],
+                [99, 12, 31, 4, 2],
+                [1900, 3, 1, 4, 4],
+                [2000, 2, 29, 2, 2],
+                [2011, 12, 30, 5, 4],
+                [9999, 12, 31, 5, 3],
+            ]) {
+                const date = { year, month, day };
+                for (const start of [0, 1, 2, 3, 4, 5, 6] as const) {
+                    const label = `${year}-${month}-${day}, week start ${start}`;
+                    const column = (weekday - start + 7) % 7;
+                    expect(getWeekDates(date, start)[column], label).to.deep.equal(date);
+                    expect(getWeekdayOrder(start)[column], label).to.equal(weekday || 7);
+                    expect(getFirstDayOffset(date, start), label).to.equal(
+                        (firstWeekday - start + 7) % 7,
+                    );
+                }
+            }
+        });
+
         it('returns seven unique dates for all seven week starts', () => {
             for (let first = 0; first < 7; first++) {
                 const dates = getWeekDates(
@@ -42,7 +68,9 @@ describe('weekStartHelper', () => {
         });
 
         it('rejects invalid runtime date and weekday values', () => {
-            expect(() => getWeekDates({ year: 2026, month: 2, day: 30 }, 1)).to.throw(RangeError);
+            const invalid = { year: 2026, month: 2, day: 30 };
+            expect(() => getWeekDates(invalid, 1)).to.throw(RangeError);
+            expect(() => getFirstDayOffset(invalid, 1)).to.throw(RangeError);
             expect(() =>
                 getMonthCalendarArray({ year: 2026, month: 2, day: 1 }, 7 as FirstDayOfWeek),
             ).to.throw(RangeError);
@@ -156,7 +184,7 @@ describe('weekStartHelper', () => {
     });
 
     describe('getWeekdayOrder', () => {
-        it('should return [1..7] for Monday-first (Luxon order)', () => {
+        it('should return [1..7] for Monday-first (ISO order)', () => {
             expect(getWeekdayOrder(1)).to.deep.equal([1, 2, 3, 4, 5, 6, 7]);
         });
 

@@ -1,8 +1,8 @@
 import { LitElement, css, html, nothing, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
-import { DateTime } from 'luxon';
 
+import { getCivilWeekday } from '../lib/civilDate.js';
 import { formatLocalizedDate, getLocalizedWeekdayShort } from '../lib/localization.js';
 import { getMessages, normalizeLocale } from '../lib/messages.js';
 import type { FirstDayOfWeek } from '../lib/weekStartHelper.js';
@@ -194,14 +194,13 @@ export default class Day extends LitElement {
     override render(): TemplateResult<1> {
         const hasAllDay = this.allDayRowCount > 0;
         const { year, month, day } = this.activeDate;
-        // CalendarDate is a civil date, even when a local time zone skipped it.
-        const weekday = DateTime.utc(year, month, day).weekday;
+        const isoWeekday = getCivilWeekday(day, month, year) || 7;
 
         return html` <div class="wrapper">
             <div class="day-header">
                 <div class="time-header"></div>
                 <h2 id="day-label" class="day-label ${classMap({ current: this._isCurrentDate() })}" tabindex="-1" aria-label=${formatLocalizedDate(day, month, year, this.locale)} aria-current=${this._isCurrentDate() ? 'date' : 'false'}>
-                    <span class="day-name">${getLocalizedWeekdayShort(weekday, this.locale)}</span>
+                    <span class="day-name">${getLocalizedWeekdayShort(isoWeekday, this.locale)}</span>
                     <span class="day-number">${new Intl.NumberFormat(normalizeLocale(this.locale)).format(day)}</span>
                 </h2>
             </div>

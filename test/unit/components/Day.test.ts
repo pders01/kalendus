@@ -128,6 +128,9 @@ describe('Day Component', () => {
     describe('separate fixtures', () => {
         for (const [activeDate, weekday] of [
             [{ year: 1, month: 1, day: 1 }, 'Mon'],
+            [{ year: 4, month: 2, day: 29 }, 'Sun'],
+            [{ year: 99, month: 12, day: 31 }, 'Thu'],
+            [{ year: 9999, month: 12, day: 31 }, 'Fri'],
             // The browser's Pacific/Apia time zone skipped this civil Friday.
             [{ year: 2011, month: 12, day: 30 }, 'Fri'],
         ] as const) {

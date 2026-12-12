@@ -1,5 +1,6 @@
 import type { DateTime } from 'luxon';
 
+import { civilDate } from './civilDate.js';
 import { normalizeLocale } from './messages.js';
 
 /** CalendarDate is always Gregorian, even for locales defaulting to another era. */
@@ -51,24 +52,6 @@ const getShortMonthFormatter = dateFormatter({ month: 'short' });
 const getLongMonthFormatter = dateFormatter({ month: 'long' });
 const getMonthYearFormatter = dateFormatter({ month: 'short', year: 'numeric' });
 const getYearFormatter = dateFormatter({ year: 'numeric' });
-
-/** Civil dates use UTC only as a formatting carrier, never as an event instant. */
-function civilDate(day: number, month: number, year: number): Date {
-    const date = new Date(0);
-    date.setUTCFullYear(year, month - 1, day);
-    date.setUTCHours(0, 0, 0, 0);
-    if (
-        !Number.isInteger(day) ||
-        !Number.isInteger(month) ||
-        !Number.isInteger(year) ||
-        date.getUTCFullYear() !== year ||
-        date.getUTCMonth() !== month - 1 ||
-        date.getUTCDate() !== day
-    ) {
-        throw new RangeError('Invalid civil date');
-    }
-    return date;
-}
 
 /** Week labels currently use ISO-8601, independent of configured firstDayOfWeek.
  * Monday is the component default; locale week starts are recommendations only.

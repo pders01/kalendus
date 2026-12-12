@@ -8,6 +8,7 @@
 import { DateTime } from 'luxon';
 
 import { isValidCalendarDate } from './calendarModel.js';
+import { getCivilWeekday } from './civilDate.js';
 
 /** Display padding may cross the input domain by a few days; it is never event data. */
 export function addDisplayDays(date: CalendarDate, days: number): CalendarDate {
@@ -49,7 +50,7 @@ export function getWeekStartOffset(jsDayOfWeek: number, firstDay: FirstDayOfWeek
  */
 export function getWeekDates(activeDate: CalendarDate, firstDay: FirstDayOfWeek): CalendarDate[] {
     if (!isValidCalendarDate(activeDate)) throw new RangeError('Invalid active date');
-    const weekday = DateTime.utc(activeDate.year, activeDate.month, activeDate.day).weekday % 7;
+    const weekday = getCivilWeekday(activeDate.day, activeDate.month, activeDate.year);
     const offset = getWeekStartOffset(weekday, firstDay);
     return Array.from({ length: 7 }, (_, i) => addDisplayDays(activeDate, i - offset));
 }
@@ -62,23 +63,19 @@ export function getWeekDates(activeDate: CalendarDate, firstDay: FirstDayOfWeek)
  */
 export function getFirstDayOffset(date: CalendarDate, firstDay: FirstDayOfWeek): number {
     if (!isValidCalendarDate(date)) throw new RangeError('Invalid active date');
-    const jsDay = DateTime.utc(date.year, date.month, 1).weekday % 7;
+    const jsDay = getCivilWeekday(1, date.month, date.year);
     return getWeekStartOffset(jsDay, firstDay);
 }
 
 /**
- * Map Luxon weekday numbers to display order for a given firstDay.
- * Returns an array of 7 Luxon weekday numbers (1 = Mon ... 7 = Sun).
+ * Map a Sunday-zero week start to ISO weekdays in display order (Mon = 1 ... Sun = 7).
  *
  * @example getWeekdayOrder(1) // Monday-first → [1, 2, 3, 4, 5, 6, 7]
  * @example getWeekdayOrder(0) // Sunday-first → [7, 1, 2, 3, 4, 5, 6]
  */
 export function getWeekdayOrder(firstDay: FirstDayOfWeek): number[] {
     getWeekStartOffset(0, firstDay); // Validate the runtime input.
-    // Luxon: 1 = Mon, 2 = Tue, ..., 7 = Sun
-    // JS:    0 = Sun, 1 = Mon, ..., 6 = Sat
-    const luxonFirst = firstDay === 0 ? 7 : firstDay;
-    return Array.from({ length: 7 }, (_, i) => ((luxonFirst - 1 + i) % 7) + 1);
+    return Array.from({ length: 7 }, (_, i) => (firstDay + i) % 7 || 7);
 }
 
 /**
