@@ -503,9 +503,6 @@ try {
             symlinkSync(join(root, 'node_modules', name), target, 'dir');
         }
     }
-    const types = join(dependencies, '@types', 'luxon');
-    mkdirSync(dirname(types), { recursive: true });
-    symlinkSync(join(root, 'node_modules', '@types', 'luxon'), types, 'dir');
     const versions = peers.map(
         (name) => `${name}@${packageJson(join(dependencies, name)).version}`,
     );

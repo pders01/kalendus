@@ -58,7 +58,7 @@ In the consuming project, set `ARTIFACTS` to that absolute directory and run:
 bun add "$ARTIFACTS/kalendus.tgz" "$ARTIFACTS/kalendus-server.tgz" 'lit@^3.0.0' 'luxon@^3.4.4'
 ```
 
-The root ESM package uses Lit and Luxon peers; TypeScript consumers also need `bun add -d @types/luxon`. The server's public subpaths `@jpahd/kalendus-server/client` and `@jpahd/kalendus-server/lit` are for browsers; the root server and `/migrate` imports are for Node, not your browser bundle. A Node-only host installing the server tarball alone does not need the calendar package or its peers.
+The root ESM package uses Lit and Luxon peers. The server's public subpaths `@jpahd/kalendus-server/client` and `@jpahd/kalendus-server/lit` are for browsers; the root server and `/migrate` imports are for Node, not your browser bundle. A Node-only host installing the server tarball alone does not need the calendar package or its peers.
 
 Embedded/installed usage:
 
