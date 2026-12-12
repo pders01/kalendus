@@ -1,6 +1,5 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { Settings } from 'luxon';
 
 import type { CalendarState } from '../../../src/contracts.js';
 import { MAX_EXPANDED_SEGMENTS } from '../../../src/lib/calendarModel.js';
@@ -107,26 +106,23 @@ describe('Calendar public contracts and audit regressions', () => {
         expect(el.shadowRoot!.querySelector('lms-calendar-day')).to.exist;
     });
 
-    it('keeps machine ranges Gregorian and ASCII under shared Luxon defaults', async () => {
+    it('keeps machine ranges Gregorian and ASCII when the display requests another era and digits', async () => {
         const el = await calendar([event(april)]);
-        const { defaultLocale, defaultOutputCalendar } = Settings;
-        try {
-            Settings.defaultLocale = 'ar-EG';
-            Settings.defaultOutputCalendar = 'buddhist';
-            el.activeDate = april;
-            el.viewMode = 'day';
-            await settle(el);
-            expect(el.visibleRange).to.deep.equal({ start: '2026-04-20', end: '2026-04-21' });
-            expect(el.shadowRoot!.querySelector('lms-calendar-entry')?.heading).to.equal(
-                'Visible appointment',
-            );
-            el.activeDate = { year: 9999, month: 12, day: 31 };
-            await settle(el);
-            expect(el.visibleRange).to.deep.equal({ start: '9999-12-31', end: '10000-01-01' });
-        } finally {
-            Settings.defaultLocale = defaultLocale;
-            Settings.defaultOutputCalendar = defaultOutputCalendar;
-        }
+        el.locale = 'ar-EG-u-ca-buddhist-nu-arab';
+        el.activeDate = april;
+        el.viewMode = 'day';
+        await settle(el);
+        const day = el.shadowRoot!.querySelector('lms-calendar-day')!;
+        expect(day.shadowRoot!.querySelector('#day-label')!.getAttribute('aria-label')).to.include(
+            '٢٠٢٦',
+        );
+        expect(el.visibleRange).to.deep.equal({ start: '2026-04-20', end: '2026-04-21' });
+        expect(el.shadowRoot!.querySelector('lms-calendar-entry')?.heading).to.equal(
+            'Visible appointment',
+        );
+        el.activeDate = { year: 9999, month: 12, day: 31 };
+        await settle(el);
+        expect(el.visibleRange).to.deep.equal({ start: '9999-12-31', end: '10000-01-01' });
     });
 
     it('keeps the public range committed across synchronous state listeners', async () => {

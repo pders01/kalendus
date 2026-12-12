@@ -1825,7 +1825,7 @@ const createLocaleStory = (locale: string, label: string, description: string): 
 export const LocaleGerman: Story = createLocaleStory(
     'de',
     'Deutsch (German)',
-    "German locale with Monday-first week (ISO 8601). UI strings are fully translated. Weekday and month names come from Luxon's Intl formatting.",
+    'German locale with Monday-first week (ISO 8601). UI strings are fully translated. Intl provides the weekday and month names.',
 );
 
 export const LocaleFrench: Story = createLocaleStory(
@@ -1843,7 +1843,7 @@ export const LocaleSpanish: Story = createLocaleStory(
 export const LocaleJapanese: Story = createLocaleStory(
     'ja',
     '\u65E5\u672C\u8A9E (Japanese)',
-    'Japanese locale with Sunday-first week (the convention in Japan). Demonstrates CJK characters in UI labels and Luxon-formatted weekday names.',
+    'Japanese locale with Sunday-first week (the convention in Japan). Demonstrates CJK characters in UI labels and short Japanese weekday names.',
 );
 
 export const LocaleChineseSimplified: Story = createLocaleStory(

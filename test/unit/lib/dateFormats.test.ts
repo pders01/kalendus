@@ -1,9 +1,7 @@
 import { expect } from 'chai';
-import { DateTime } from 'luxon';
 
 import {
     DISPLAY_CALENDAR,
-    formatDateTime,
     formatLocalizedDate,
     formatLocalizedDateInterval,
     formatLocalizedMonthYear,
@@ -33,11 +31,9 @@ describe('Gregorian localized calendar periods', () => {
                 day: 'numeric',
             }).format(carrier);
             expect(formatLocalizedDate(15, 6, 2026, locale)).to.equal(expected);
-            expect(formatDateTime(DateTime.utc(2026, 6, 15), 'yyyy', locale)).not.to.include(
-                '2569',
-            );
-            expect(formatLocalizedMonthYear(6, 2026, locale)).not.to.include('2569');
-            expect(formatLocalizedYear(2026, locale)).not.to.include('2569');
+            const year = new Intl.NumberFormat(locale, { useGrouping: false }).format(2026);
+            expect(formatLocalizedMonthYear(6, 2026, locale)).to.include(year);
+            expect(formatLocalizedYear(2026, locale)).to.include(year);
         }
         expect(formatLocalizedDateInterval(date(2026, 6, 15), date(2026, 6, 21), 'th')).to.include(
             '2026',

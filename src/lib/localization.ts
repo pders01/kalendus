@@ -1,5 +1,3 @@
-import type { DateTime } from 'luxon';
-
 import { civilDate } from './civilDate.js';
 import { normalizeLocale } from './messages.js';
 
@@ -71,16 +69,6 @@ export function getISOWeek(
     const yearStart = date.setUTCMonth(0, 1);
     const weekNumber = 1 + Math.floor((thursday - yearStart) / (7 * 86_400_000));
     return Object.freeze({ weekNumber, weekYear });
-}
-
-/**
- * Format a DateTime with the given locale
- */
-export function formatDateTime(dateTime: DateTime, format: string, locale = 'en'): string {
-    return dateTime
-        .setLocale(normalizeLocale(locale))
-        .reconfigure({ outputCalendar: DISPLAY_CALENDAR })
-        .toFormat(format);
 }
 
 /** Get a standalone month name, abbreviated unless requested otherwise. */

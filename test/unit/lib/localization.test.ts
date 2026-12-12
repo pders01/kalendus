@@ -1,5 +1,4 @@
 import { expect } from 'chai';
-import { DateTime } from 'luxon';
 
 import { allLocales } from '../../../src/generated/locale-codes.js';
 import {
@@ -146,18 +145,27 @@ describe('localization', () => {
             'vi-u-nu-arab',
         ]) {
             it(`preserves standalone Monday–Sunday labels for ${locale}`, () => {
-                // June 15, 2026 is a Monday. The previous formatter used Luxon's ccc.
+                // Use a different known Monday from the formatter's cached reference week.
+                const formatter = new Intl.DateTimeFormat(locale, {
+                    weekday: 'short',
+                    calendar: 'gregory',
+                    timeZone: 'UTC',
+                });
                 for (let day = 1; day <= 7; day++) {
-                    const expected = DateTime.utc(2026, 6, 14 + day)
-                        .setLocale(locale)
-                        .reconfigure({ outputCalendar: 'gregory' })
-                        .toFormat('ccc');
+                    const expected = formatter.format(Date.UTC(2026, 5, 14 + day));
                     expect(getLocalizedWeekdayShort(day, locale), `ISO weekday ${day}`).to.equal(
                         expected,
                     );
                 }
             });
         }
+
+        it('maps ISO weekdays to Japanese standalone labels in order', () => {
+            const labels = Array.from({ length: 7 }, (_, i) =>
+                getLocalizedWeekdayShort(i + 1, 'ja'),
+            );
+            expect(labels).to.deep.equal(['月', '火', '水', '木', '金', '土', '日']);
+        });
 
         it('keeps ISO weekdays independent of the host zone and handles malformed tags', () => {
             const oldTZ = process.env.TZ;

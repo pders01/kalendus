@@ -1,6 +1,5 @@
 import { expect, fixture, html, nextFrame } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { DateTime } from 'luxon';
 
 import type Entry from '../../../src/components/Entry.js';
 import type Header from '../../../src/components/Header.js';
@@ -244,14 +243,17 @@ describe('Integrated refactor journeys and representation limits', () => {
         const before = week.visibleDates.length;
         expect(before).to.be.lessThan(7);
         expect(week.shadowRoot!.querySelector('.window-context')).not.to.equal(null);
+        const isoDate = ({ year, month, day }: CalendarDate, offset = 0) => {
+            const utc = new Date(0);
+            utc.setUTCFullYear(year, month - 1, day + offset);
+            return utc.toISOString().slice(0, 10);
+        };
         const check = () => {
             expect(calendar.activeDate).to.deep.equal(date);
             expect(week.visibleDates.some((value) => value.day === date.day)).to.equal(true);
             expect(calendar.visibleRange).to.deep.equal({
-                start: DateTime.fromObject(week.visibleDates[0], { zone: 'UTC' }).toISODate(),
-                end: DateTime.fromObject(week.visibleDates.at(-1)!, { zone: 'UTC' })
-                    .plus({ days: 1 })
-                    .toISODate(),
+                start: isoDate(week.visibleDates[0]),
+                end: isoDate(week.visibleDates.at(-1)!, 1),
             });
             const current = position();
             expect((current.scroll.scrollTop - current.inset) / current.scale).to.be.closeTo(
