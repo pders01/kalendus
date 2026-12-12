@@ -98,6 +98,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const MONTH_LENGTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** Gregorian month length for a validated year and one-based month. */
+export function daysInGregorianMonth(year: number, month: number): number {
+    if (month === 2 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) return 29;
+    return MONTH_LENGTHS[month - 1];
+}
+
 export function isValidCalendarDate(value: unknown): value is CivilDate {
     if (!isRecord(value)) return false;
     const { year, month, day } = value;
@@ -111,7 +119,7 @@ export function isValidCalendarDate(value: unknown): value is CivilDate {
         return false;
     return (
         (day as number) >= 1 &&
-        (day as number) <= DateTime.utc(year as number, month as number).daysInMonth!
+        (day as number) <= daysInGregorianMonth(year as number, month as number)
     );
 }
 

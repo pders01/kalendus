@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { DateTime } from 'luxon';
 
+import { daysInGregorianMonth } from '../lib/calendarModel.js';
 import { dateSlotKey } from '../lib/entrySlots.js';
 import {
     formatLocalizedDate,
@@ -484,8 +484,8 @@ export default class Year extends LitElement {
         weekdays: string[],
         format: ReturnType<typeof getMessageFormatters>,
     ) {
-        const daysInMonth = DateTime.utc(year, month).daysInMonth!;
         const firstDayOffset = getFirstDayOffset({ year, month, day: 1 }, this.firstDayOfWeek);
+        const daysInMonth = daysInGregorianMonth(year, month);
         const msg = getMessages(this.locale);
 
         const weekCount = Math.ceil((daysInMonth + firstDayOffset) / 7);

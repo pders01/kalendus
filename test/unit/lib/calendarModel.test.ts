@@ -29,6 +29,29 @@ describe('calendarModel', () => {
             expect(calendarDateToISO(addCivilDays(date(4, 2, 28), 1))).to.equal('0004-02-29');
             expect(civilDayDifference(date(2024, 2, 28), date(2024, 3, 1))).to.equal(2);
         });
+        it('accepts each Gregorian month end and rejects the following day number', () => {
+            for (const [year, february] of [
+                [1, 28],
+                [4, 29],
+                [99, 28],
+                [100, 28],
+                [400, 29],
+                [1900, 28],
+                [2000, 29],
+                [2100, 28],
+                [2400, 29],
+                [9999, 28],
+            ]) {
+                const lengths = [31, february, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+                lengths.forEach((last, index) => {
+                    const month = index + 1;
+                    expect(isValidCalendarDate(date(year, month, last)), `${year}-${month}`).to.be
+                        .true;
+                    expect(isValidCalendarDate(date(year, month, last + 1)), `${year}-${month}`).to
+                        .be.false;
+                });
+            }
+        });
         it('orders lookup keys by civil date across year digit boundaries', () => {
             const first = civilDateKey(date(999, 12, 31));
             const second = civilDateKey(date(1000, 1, 1));

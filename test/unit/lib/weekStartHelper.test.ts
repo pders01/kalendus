@@ -225,6 +225,17 @@ describe('weekStartHelper', () => {
             expect(dates).to.have.length(42);
         });
 
+        it('keeps out-of-range dates as grid padding only at the supported year limits', () => {
+            const first = getMonthCalendarArray({ year: 1, month: 1, day: 1 }, 0);
+            expect(first[0]).to.deep.equal({ year: 0, month: 12, day: 31 });
+            expect(() => getMonthCalendarArray(first[0], 0)).to.throw(RangeError);
+
+            const last = getMonthCalendarArray({ year: 9999, month: 12, day: 31 }, 6);
+            const padding = last.find((date) => date.year === 10000)!;
+            expect(padding).to.deep.equal({ year: 10000, month: 1, day: 1 });
+            expect(() => getMonthCalendarArray(padding, 6)).to.throw(RangeError);
+        });
+
         it('should contain all days of the target month', () => {
             // September 2024 has 30 days
             const dates = getMonthCalendarArray({ year: 2024, month: 9, day: 15 }, 1);

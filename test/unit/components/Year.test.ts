@@ -182,31 +182,26 @@ describe('Year Component', () => {
         expect(expandEvent!.detail.drillTarget).to.equal('month');
     });
 
-    it('should handle February in leap year correctly', async () => {
-        const el: Year = await fixture(html`
-            <lms-calendar-year
-                .activeDate=${{ day: 1, month: 2, year: 2024 }}
-            ></lms-calendar-year>
-        `);
-
-        await el.updateComplete;
-
-        // February 2024 is a leap year → 29 days
-        const febDays = el.shadowRoot?.querySelectorAll('[data-date^="2024-2-"]');
-        expect(febDays).to.have.length(29);
-    });
-
-    it('should handle February in non-leap year correctly', async () => {
-        const el: Year = await fixture(html`
-            <lms-calendar-year
-                .activeDate=${{ day: 1, month: 2, year: 2023 }}
-            ></lms-calendar-year>
-        `);
-
-        await el.updateComplete;
-
-        // February 2023 is not a leap year → 28 days
-        const febDays = el.shadowRoot?.querySelectorAll('[data-date^="2023-2-"]');
-        expect(febDays).to.have.length(28);
-    });
+    for (const [year, february] of [
+        [4, 29],
+        [1900, 28],
+        [2000, 29],
+        [2023, 28],
+        [2024, 29],
+        [2100, 28],
+    ]) {
+        it(`renders ${february} days in February ${year} and clamps the tab stop`, async () => {
+            const el: Year = await fixture(html`
+                <lms-calendar-year .activeDate=${{ day: 31, month: 1, year }}></lms-calendar-year>
+            `);
+            const days = el.shadowRoot!.querySelectorAll<HTMLButtonElement>(
+                `[data-date^="${year}-2-"]`,
+            );
+            expect(days).to.have.length(february);
+            const focusable = Array.from(days).filter((button) => button.tabIndex === 0);
+            expect(focusable.map((button) => button.dataset.date)).to.deep.equal([
+                `${year}-2-${february}`,
+            ]);
+        });
+    }
 });
