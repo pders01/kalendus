@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon';
+import type { DateTime } from 'luxon';
 
 import { normalizeLocale } from './messages.js';
 
@@ -80,9 +80,14 @@ export function getISOWeek(
     month: number,
     year: number,
 ): Readonly<{ weekNumber: number; weekYear: number }> {
-    civilDate(day, month, year);
-    const date = DateTime.utc(year, month, day);
-    return Object.freeze({ weekNumber: date.weekNumber, weekYear: date.weekYear });
+    const date = civilDate(day, month, year);
+    // Each ISO week belongs to the year of its Thursday. The first Thursday
+    // always falls in January 1–7, so count whole UTC weeks since January 1.
+    const thursday = date.setUTCDate(day + 4 - (date.getUTCDay() || 7));
+    const weekYear = date.getUTCFullYear();
+    const yearStart = date.setUTCMonth(0, 1);
+    const weekNumber = 1 + Math.floor((thursday - yearStart) / (7 * 86_400_000));
+    return Object.freeze({ weekNumber, weekYear });
 }
 
 /**

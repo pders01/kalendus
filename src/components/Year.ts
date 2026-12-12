@@ -6,6 +6,7 @@ import { dateSlotKey } from '../lib/entrySlots.js';
 import {
     formatLocalizedDate,
     formatLocalizedYear,
+    getISOWeek,
     getLocalizedMonth,
     getLocalizedWeekdayShort,
 } from '../lib/localization.js';
@@ -510,17 +511,17 @@ export default class Year extends LitElement {
                         const weekStart = index * 7 + 1 - firstDayOffset;
                         const firstDay = Math.max(1, weekStart);
                         const weekKey = `${year}-${month}-${firstDay}`;
-                        const weekNum = DateTime.utc(year, month, firstDay).weekNumber;
+                        const { weekNumber } = getISOWeek(firstDay, month, year);
                         return html`<div class="day-row" role="row">
                             <div role="gridcell"><button
                                 type="button"
                                 class="cw-label"
                                 data-week=${weekKey}
                                 tabindex=${this._weekFocus === weekKey ? 0 : -1}
-                                aria-label=${format.showWeek(weekNum)}
+                                aria-label=${format.showWeek(weekNumber)}
                                 @keydown=${(event: KeyboardEvent) => this._handleWeekKeydown(event, { year, month, day: firstDay })}
                                 @click=${() => this._handleDrill(year, month, firstDay, 'week')}
-                            ><span class="cw-number">${this._dateNumberFormat.format(weekNum)}</span></button></div>
+                            ><span class="cw-number">${this._dateNumberFormat.format(weekNumber)}</span></button></div>
                             ${Array.from({ length: 7 }, (_, column) => {
                                 const day = weekStart + column;
                                 const selected = activeMonth && day === this.activeDate.day;

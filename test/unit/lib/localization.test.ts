@@ -65,12 +65,44 @@ describe('localization', () => {
         expect(() => formatLocalizedTime(25, 0)).to.throw(RangeError);
         expect(() => formatLocalizedTime(24, 1)).to.throw(RangeError);
     });
-    it('declares ISO week numbering separately from Sunday/Saturday/Monday display starts', () => {
-        expect(WEEK_NUMBERING_POLICY).to.equal('iso8601');
-        expect(getISOWeek(1, 1, 2021)).to.deep.equal({ weekNumber: 53, weekYear: 2020 });
-        expect(getISOWeek(4, 1, 2021)).to.deep.equal({ weekNumber: 1, weekYear: 2021 });
-        expect(getISOWeek(31, 12, 2025)).to.deep.equal({ weekNumber: 1, weekYear: 2026 });
+    describe('getISOWeek', () => {
+        it('uses the ISO week-year even across civil years and leap centuries', () => {
+            expect(WEEK_NUMBERING_POLICY).to.equal('iso8601');
+            // Gregorian year, month, day → ISO week-year and week number.
+            for (const [year, month, day, weekYear, weekNumber] of [
+                [1, 1, 1, 1, 1],
+                [1, 12, 31, 2, 1],
+                [4, 2, 29, 4, 9],
+                [42, 12, 31, 43, 1],
+                [99, 12, 31, 99, 53],
+                [100, 1, 1, 99, 53],
+                [1900, 3, 1, 1900, 9],
+                [2000, 1, 1, 1999, 52],
+                [2000, 2, 29, 2000, 9],
+                [2011, 12, 30, 2011, 52],
+                [2021, 1, 1, 2020, 53],
+                [2021, 1, 3, 2020, 53],
+                [2021, 1, 4, 2021, 1],
+                [2025, 12, 31, 2026, 1],
+                [2100, 3, 1, 2100, 9],
+                [9999, 1, 1, 9998, 53],
+                [9999, 12, 31, 9999, 52],
+            ]) {
+                const result = getISOWeek(day, month, year);
+                expect(result, `${year}-${month}-${day}`).to.deep.equal({ weekYear, weekNumber });
+                expect(Object.isFrozen(result)).to.be.true;
+            }
+        });
+
+        it('rejects invalid dates instead of normalizing into the next month', () => {
+            for (const year of [1900, 2100]) {
+                expect(() => getISOWeek(29, 2, year)).to.throw(RangeError);
+            }
+            expect(() => getISOWeek(31, 4, 2026)).to.throw(RangeError);
+            expect(() => getISOWeek(1.5, 1, 2026)).to.throw(RangeError);
+        });
     });
+
     describe('getLocalizedMonth', () => {
         it('should return abbreviated month names for English', () => {
             expect(getLocalizedMonth(1, 'en')).to.be.a('string').and.not.be.empty;

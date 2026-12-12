@@ -41,6 +41,30 @@ describe('Year Component', () => {
         });
     });
 
+    it('labels weeks by the first in-month date, independent of the display week start', async () => {
+        const el: Year = await fixture(html`
+            <lms-calendar-year .activeDate=${{ day: 1, month: 1, year: 2021 }}></lms-calendar-year>
+        `);
+        // January 1–3 are all in ISO week 53 of 2020. A partial first row and
+        // the next Saturday/Sunday row can legitimately share that number.
+        for (const [start, days, weeks] of [
+            [1, [1, 4, 11], [53, 1, 2]],
+            [0, [1, 3, 10], [53, 53, 1]],
+            [6, [1, 2, 9], [53, 53, 1]],
+        ] as const) {
+            el.firstDayOfWeek = start;
+            await el.updateComplete;
+            const buttons = el.shadowRoot!.querySelectorAll<HTMLElement>('.cw-label');
+            days.forEach((day, index) => {
+                expect(buttons[index].dataset.week).to.equal(`2021-1-${day}`);
+                expect(buttons[index].textContent).to.equal(String(weeks[index]));
+                expect(buttons[index].getAttribute('aria-label')).to.equal(
+                    `Show week ${weeks[index]}`,
+                );
+            });
+        }
+    });
+
     it('should highlight today', async () => {
         const today = new Date();
         const el: Year = await fixture(html`
