@@ -130,6 +130,17 @@ By default, the packed calendar check validates Bundler and NodeNext declaration
 
 The packed browser smoke asserts a fixed public `activeDate`, checks that mounting in English requests no locale chunks, then verifies the rendered Arabic catalog after switching. A separate run serves HTTP 503 for the built Arabic chunk and checks the error event, usable English fallback, and Arabic direction. It observes the result of a same-document retry without requiring recovery, then reloads and verifies HTTP 200 and Arabic rendering. The resolver unit test separately shows that the same resolver can recover if its loader rejects once and succeeds on the next call; it does not simulate the browser's module map.
 
+### Investigate bundle size
+
+Run `bun run build:all` and then `bun run report:bundle` to see the built files,
+gzip totals, and an approximate source-map breakdown of the eager calendar.
+The main graph follows static imports and re-exports, excluding external peers.
+Other ESM files include lazy locale and export chunks and opt-in interactions.
+The standalone IIFE is a separate distribution. Static Lit HTML/CSS bytes are
+already included in the raw totals; source maps can leave template lines
+unmapped. Compare actual gzip totals across builds with the same Bun version,
+not sums of per-source estimates. `bun run checksize` remains the release gate.
+
 ## Release checklist
 
 1. Use the exact candidate revision in a fresh checkout. Verify the package version, documented peer ranges, and [release notes](./release-notes.md) against its public contracts. Keep screenshots and design experiments out of the package.

@@ -69,6 +69,7 @@
         "analyze": "cem analyze --litelement --globs \"src/**/*.ts\" --exclude \"src/**/*.stories.ts\" --exclude \"src/lib/debug/**\" && oxfmt --write custom-elements.json",
         "analyze:watch": "cem analyze --litelement --globs \"src/**/*.ts\" --exclude \"src/**/*.stories.ts\" --exclude \"src/lib/debug/**\" --watch",
         "checksize": "bun scripts/checksize.mjs",
+        "report:bundle": "bun scripts/report-bundle.mjs",
         "test:package": "bun scripts/check-package.mjs",
         "prepublishOnly": "npm run clean && npm run test:release",
         "audit:production": "bun audit --prod --audit-level=low",
