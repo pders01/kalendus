@@ -1,11 +1,13 @@
-import { DateTime, IANAZone } from 'luxon';
+import { DateTime } from 'luxon';
 
 import {
     isSyntheticEntryId,
     isValidCalendarDate,
     isValidCalendarTime,
+    isValidTimeZone,
+    zonedEndpointMillis,
 } from '../lib/calendarModel.js';
-import type { CalendarEntry, CalendarTime } from '../lms-calendar.js';
+import type { CalendarEntry } from '../lms-calendar.js';
 
 const CRLF = '\r\n';
 const generatedUids = new WeakMap<object, string>();
@@ -76,46 +78,20 @@ export function serializeEntryIcs(
     let start = civilStart;
     let end = civilEnd.plus({ days: 1 });
     if (!allDay) {
-        if (
-            timeZone !== undefined &&
-            (typeof timeZone !== 'string' || !IANAZone.isValidZone(timeZone))
-        )
+        if (timeZone !== undefined && !isValidTimeZone(timeZone))
             throw new Error('Invalid IANA time zone');
         if (!entry.time) throw new Error('Timed events require a time interval');
         if (!isValidCalendarTime(entry.time.start) || !isValidCalendarTime(entry.time.end, true))
             throw new Error('Invalid event time');
-        const endpoint = (date: DateTime, time: CalendarTime) => {
-            const target = time.hour === 24 ? date.plus({ days: 1 }) : date;
-            const hour = time.hour === 24 ? 0 : time.hour;
-            const result = DateTime.fromObject(
-                {
-                    year: target.year,
-                    month: target.month,
-                    day: target.day,
-                    hour,
-                    minute: time.minute,
-                },
-                { zone: timeZone ?? 'UTC' },
-            );
-            if (
-                !result.isValid ||
-                result.year !== target.year ||
-                result.month !== target.month ||
-                result.day !== target.day ||
-                result.hour !== hour ||
-                result.minute !== time.minute ||
-                result.getPossibleOffsets().length !== 1
-            )
-                throw new Error('Invalid, nonexistent or ambiguous event time or time zone');
-            return result;
-        };
-        start = endpoint(civilStart, entry.time.start);
-        end = endpoint(civilEnd, entry.time.end);
-        if (end < start) throw new Error('Event end precedes start');
-        if (timeZone) {
-            start = start.toUTC();
-            end = end.toUTC();
-        }
+        // UTC is only a neutral arithmetic frame for floating values; they get no Z suffix.
+        const zone = timeZone ?? 'UTC';
+        const startMillis = zonedEndpointMillis(startDate, entry.time.start, zone);
+        const endMillis = zonedEndpointMillis(endDate, entry.time.end, zone);
+        if (startMillis === undefined || endMillis === undefined)
+            throw new Error('Invalid, nonexistent or ambiguous event time or time zone');
+        if (endMillis < startMillis) throw new Error('Event end precedes start');
+        start = DateTime.fromMillis(startMillis, { zone: 'UTC' });
+        end = DateTime.fromMillis(endMillis, { zone: 'UTC' });
     }
     const format = (value: DateTime) =>
         allDay

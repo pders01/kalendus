@@ -185,21 +185,32 @@ function copyTime(time: ModelTime): ModelTime {
     return { hour: time.hour, minute: time.minute };
 }
 
-function validZonedEndpoint(date: CivilDate, time: ModelTime, zone: string): boolean {
+export function isValidTimeZone(value: unknown): value is string {
+    return typeof value === 'string' && IANAZone.isValidZone(value);
+}
+
+/** Resolve validated civil fields to epoch milliseconds only for an unambiguous wall time.
+ * Carry 24:00 to the next civil date before applying the zone, even across a skipped day.
+ */
+export function zonedEndpointMillis(
+    date: CivilDate,
+    time: ModelTime,
+    zone: string,
+): number | undefined {
     // Reject gaps (Luxon otherwise shifts them forward) and ambiguous repeated times.
     const targetDate = time.hour === 24 ? dateFromDay(dayNumber(date) + 1) : date;
     const hour = time.hour === 24 ? 0 : time.hour;
     const { year, month, day } = targetDate;
     const result = DateTime.fromObject({ year, month, day, hour, minute: time.minute }, { zone });
-    return (
-        result.isValid &&
-        result.year === targetDate.year &&
-        result.month === targetDate.month &&
-        result.day === targetDate.day &&
+    return result.isValid &&
+        result.year === year &&
+        result.month === month &&
+        result.day === day &&
         result.hour === hour &&
         result.minute === time.minute &&
         result.getPossibleOffsets().length === 1
-    );
+        ? result.toMillis()
+        : undefined;
 }
 
 /**
@@ -313,10 +324,7 @@ export function normalizeEntries(
             reject('Invalid continuation flag');
             return;
         }
-        if (
-            timeZone !== undefined &&
-            (typeof timeZone !== 'string' || !IANAZone.isValidZone(timeZone))
-        ) {
+        if (timeZone !== undefined && !isValidTimeZone(timeZone)) {
             reject('Invalid IANA time zone');
             return;
         }
@@ -361,9 +369,9 @@ export function normalizeEntries(
                 return;
             }
             if (
-                typeof timeZone === 'string' &&
-                (!validZonedEndpoint(date.start, normalizedTime.start, timeZone) ||
-                    !validZonedEndpoint(date.end, normalizedTime.end, timeZone))
+                timeZone !== undefined &&
+                (zonedEndpointMillis(date.start, normalizedTime.start, timeZone) === undefined ||
+                    zonedEndpointMillis(date.end, normalizedTime.end, timeZone) === undefined)
             ) {
                 reject('Nonexistent or ambiguous zoned endpoint');
                 return;
@@ -406,7 +414,7 @@ export function normalizeEntries(
             legacy,
             date: { start: copyDate(date.start), end: copyDate(date.end) },
             time: normalizedTime,
-            timeZone: timeZone as string | undefined,
+            timeZone,
             heading: value.heading as string,
             content: (value.content as string | undefined) ?? '',
             color: (value.color as string | undefined) ?? '',
