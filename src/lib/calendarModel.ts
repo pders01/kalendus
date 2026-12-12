@@ -1,5 +1,7 @@
 import { DateTime, IANAZone } from 'luxon';
 
+import { civilDate, civilDateFields } from './civilDate.js';
+
 /** Civil dates are Gregorian values, never instants in the ambient time zone. */
 export interface CivilDate {
     year: number;
@@ -157,13 +159,13 @@ export function parseCalendarDate(value: unknown): CivilDate | undefined {
     return isValidCalendarDate(date) ? date : undefined;
 }
 
+/** Signed days from 1970-01-01. Only UTC midnights are used, never zoned event times. */
 function dayNumber(date: CivilDate): number {
-    return DateTime.utc(date.year, date.month, date.day).toMillis() / DAY_MS;
+    return civilDate(date.day, date.month, date.year).getTime() / DAY_MS;
 }
 
 function dateFromDay(day: number): CivilDate {
-    const date = DateTime.fromMillis(day * DAY_MS, { zone: 'UTC' });
-    return { year: date.year, month: date.month, day: date.day };
+    return civilDateFields(new Date(day * DAY_MS));
 }
 
 export function addCivilDays(date: CivilDate, days: number): CivilDate {

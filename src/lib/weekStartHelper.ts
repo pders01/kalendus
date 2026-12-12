@@ -6,13 +6,13 @@
  * Civil calculations use UTC as an arithmetic carrier, never the ambient time zone.
  */
 import { isValidCalendarDate } from './calendarModel.js';
-import { civilDate, getCivilWeekday } from './civilDate.js';
+import { civilDate, civilDateFields, getCivilWeekday } from './civilDate.js';
 
 /** Shift by whole days. Display padding may cross the input domain in either direction. */
 export function addDisplayDays(date: CalendarDate, days: number): CalendarDate {
     const next = civilDate(date.day, date.month, date.year);
     next.setUTCDate(next.getUTCDate() + days);
-    return { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() };
+    return civilDateFields(next);
 }
 
 /**

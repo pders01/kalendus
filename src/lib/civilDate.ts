@@ -16,6 +16,11 @@ export function civilDate(day: number, month: number, year: number): Date {
     return date;
 }
 
+/** Read back Gregorian fields without imposing the public year limits on grid padding. */
+export function civilDateFields(date: Date) {
+    return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+}
+
 /** Sunday = 0 through Saturday = 6, matching firstDayOfWeek. */
 export function getCivilWeekday(day: number, month: number, year: number): number {
     return civilDate(day, month, year).getUTCDay();

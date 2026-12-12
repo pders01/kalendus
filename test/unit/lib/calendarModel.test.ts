@@ -1,5 +1,4 @@
 import { expect } from 'chai';
-import { DateTime } from 'luxon';
 
 import {
     addCivilDays,
@@ -378,6 +377,39 @@ describe('calendarModel', () => {
         });
     });
 
+    describe('civil day numbers', () => {
+        it('round-trips signed day offsets from 1970-01-01 across the supported range', () => {
+            const epoch = date(1970, 1, 1);
+            for (const [value, days] of [
+                [date(1, 1, 1), -719162],
+                [date(4, 2, 29), -718008],
+                [date(99, 12, 31), -683004],
+                [date(1900, 3, 1), -25508],
+                [date(1969, 12, 31), -1],
+                [epoch, 0],
+                [date(2000, 2, 29), 11016],
+                [date(2011, 12, 30), 15338],
+                [date(9999, 12, 31), 2932896],
+            ] as const) {
+                const [record] = normalizeEntries([entry(value)]);
+                expect(record.startDay).to.equal(days);
+                expect(record.endDayExclusive).to.equal(days + 1);
+                expect(civilDayDifference(epoch, value)).to.equal(days);
+                expect(addCivilDays(epoch, days)).to.deep.equal(value);
+                expect(addCivilDays(value, -days)).to.deep.equal(epoch);
+            }
+        });
+
+        it('rejects invalid dates, fractional days and out-of-range results', () => {
+            expect(() => addCivilDays(date(1, 1, 1), -1)).to.throw(RangeError);
+            expect(() => addCivilDays(date(1900, 2, 29), 0)).to.throw(RangeError);
+            expect(() => addCivilDays(date(1970, 1, 1), 0.5)).to.throw(RangeError);
+            expect(() => addCivilDays(date(1970, 1, 1), Number.MAX_SAFE_INTEGER)).to.throw(
+                RangeError,
+            );
+        });
+    });
+
     describe('bounded civil expansion', () => {
         for (const zone of ['UTC', 'America/New_York', 'Europe/Berlin', 'Pacific/Apia']) {
             it(`preserves DST, leap, year and skipped civil dates under ${zone}`, () => {
@@ -442,6 +474,24 @@ describe('calendarModel', () => {
             expect(result[0].continuation.has).to.equal(true);
             expect(result[0].canonicalEntry).to.equal(source);
         });
+        it('clips timed entries at day zero without losing the canonical 24:00 end', () => {
+            const source = {
+                ...entry(date(1969, 12, 30), date(1970, 1, 1)),
+                kind: 'timed',
+                time: { start: time(23), end: time(24) },
+                timeZone: 'UTC',
+            };
+            const records = normalizeEntries([source]);
+            const before = expandEntries(records, { start: '1969-12-29', end: '1970-01-01' });
+            expect(before.map((segment) => segment.date.start.day)).to.deep.equal([30, 31]);
+            const after = expandEntries(records, { start: '1970-01-01', end: '1970-01-02' });
+            expect(after).to.have.length(1);
+            expect(after[0].date.start).to.deep.equal(date(1970, 1, 1));
+            expect(after[0].time).to.deep.equal({ start: time(0), end: time(24) });
+            expect(after[0].continuation.index).to.equal(2);
+            expect(after[0].canonicalEntry).to.equal(source);
+        });
+
         it('does not expand offscreen sources, and the end of the visible range is exclusive', () => {
             const source = entry(date(2026, 3, 1), date(2026, 3, 31));
             expect(
@@ -587,11 +637,12 @@ describe('calendarModel', () => {
                 time: { start: time(23), end: time(1) },
             };
             const normalized = normalizeEntries([source]);
-            const utc = DateTime.utc;
+            const setUTCFullYear = Date.prototype.setUTCFullYear;
             let endDayConversions = 0;
-            DateTime.utc = new Proxy(utc, {
+            Date.prototype.setUTCFullYear = new Proxy(setUTCFullYear, {
                 apply(target, receiver, args) {
-                    if (args[0] === 2024 && args[1] === 3 && args[2] === 18) endDayConversions++;
+                    // The UTC carrier takes a zero-based month (March = 2).
+                    if (args[0] === 2024 && args[1] === 2 && args[2] === 18) endDayConversions++;
                     return Reflect.apply(target, receiver, args);
                 },
             });
@@ -615,7 +666,7 @@ describe('calendarModel', () => {
                     .empty;
                 expect(endDayConversions).to.equal(1);
             } finally {
-                DateTime.utc = utc;
+                Date.prototype.setUTCFullYear = setUTCFullYear;
             }
         });
 
