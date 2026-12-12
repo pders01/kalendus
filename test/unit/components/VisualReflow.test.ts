@@ -451,7 +451,8 @@ describe('Real-root Year overview and text-size reflow', () => {
         );
         expect(controls[0].top).to.equal(controls[1].top);
         expect(controls[2].top).to.equal(controls[3].top);
-        expect(controls[2].top).to.be.at.least(controls[0].bottom);
+        // Firefox can round adjacent grid edges differently in getBoundingClientRect().
+        expect(controls[2].top).to.be.at.least(controls[0].bottom - 0.001);
         const month = calendar.shadowRoot!.querySelector<Month>('lms-calendar-month')!;
         const grid = month.shadowRoot!.querySelector<HTMLElement>('.month')!;
         expect(month.compact).to.equal(true);
