@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'Troubleshooting'
-order: 7
+order: 1
 tags: docs
-section: Layout
+section: Help & releases
 ---
 
 # Troubleshooting

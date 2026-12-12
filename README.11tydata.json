@@ -1,8 +1,8 @@
 {
     "layout": "base.njk",
-    "title": "Kalendus",
+    "title": "Overview",
     "order": 0,
     "tags": "docs",
-    "section": "Getting Started",
+    "section": "Get started",
     "permalink": "/"
 }

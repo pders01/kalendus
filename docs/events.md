@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'Events Reference'
-order: 5
+order: 1
 tags: docs
-section: Usage
+section: Reference
 ---
 
 # Custom Events Reference

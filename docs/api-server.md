@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'API Server Guide'
-order: 14
+order: 2
 tags: docs
-section: Reference
+section: Integrate
 ---
 
 # API Server Guide

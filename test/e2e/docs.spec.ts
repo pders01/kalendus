@@ -75,15 +75,21 @@ test('groups navigation sections once and keeps links usable without JavaScript'
         const page = await context.newPage();
         await page.goto(base);
         const navigation = page.getByRole('navigation', { name: 'Documentation' });
-        const sections = await navigation.locator('.nav-section').allTextContents();
+        const sections = await navigation.getByRole('heading').allTextContents();
         expect(sections).toEqual([
-            'Getting Started',
-            'Usage',
-            'Layout',
+            'Get started',
+            'Integrate',
+            'Customize',
             'Reference',
-            'Internals',
-            'Archive',
+            'Help & releases',
+            'Contribute',
         ]);
+        // WebKit's default Tab policy can skip links. Check order, then activate by keyboard.
+        const firstLink = page.getByRole('link').first();
+        await expect(firstLink).toHaveAccessibleName('Skip to main content');
+        await firstLink.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('main')).toBeFocused();
         await expect(page.locator('.docs-version')).toContainText('unreleased features');
         await navigation.getByRole('link', { name: 'Library Usage' }).click();
         await expect(page).toHaveURL(/\/docs\/library-usage\/$/);
@@ -91,6 +97,11 @@ test('groups navigation sections once and keeps links usable without JavaScript'
             'aria-current',
             'page',
         );
+        await page.locator('summary').click();
+        const contents = page.getByRole('navigation', { name: 'On this page' });
+        await contents.getByRole('link', { name: 'Data contracts' }).click();
+        await expect(page).toHaveURL(/\/docs\/library-usage\/#data-contracts$/);
+        await expect(page.getByRole('heading', { name: 'Data contracts' })).toBeInViewport();
     } finally {
         await context.close();
     }

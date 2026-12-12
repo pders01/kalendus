@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'CSS Token Reference'
-order: 3
+order: 2
 tags: docs
-section: Usage
+section: Reference
 ---
 
 # CSS Custom Properties Reference

@@ -3,23 +3,45 @@ import GithubSlugger from 'github-slugger';
 
 export const pathPrefix = '/kalendus/';
 
-const sectionOrder = ['Getting Started', 'Usage', 'Layout', 'Reference', 'Internals', 'Archive'];
+const sectionOrder = [
+    'Get started',
+    'Integrate',
+    'Customize',
+    'Reference',
+    'Help & releases',
+    'Contribute',
+];
 const sectionRank = (section) => {
     const rank = sectionOrder.indexOf(section);
     return rank === -1 ? sectionOrder.length : rank;
 };
 
 function headingIds(markdown) {
-    markdown.core.ruler.push('heading-ids', ({ tokens }) => {
+    markdown.core.ruler.push('heading-ids', ({ tokens, Token }) => {
         const slugger = new GithubSlugger();
+        const sections = [];
+        const escape = markdown.utils.escapeHtml;
         for (let i = 0; i < tokens.length; i++) {
             if (tokens[i].type !== 'heading_open' || tokens[i].attrGet('id')) continue;
             const text = tokens[i + 1].children
                 ?.filter(({ type }) => type === 'text' || type === 'code_inline')
                 .map(({ content }) => content)
                 .join('');
-            if (text) tokens[i].attrSet('id', slugger.slug(text));
+            if (!text) continue;
+            const id = slugger.slug(text);
+            tokens[i].attrSet('id', id);
+            if (tokens[i].tag === 'h2') {
+                sections.push(`<li><a href="#${escape(id)}">${escape(text)}</a></li>`);
+            }
         }
+
+        // Reuse the actual heading IDs, including suffixes on duplicate headings.
+        const title = tokens.findIndex((t) => t.type === 'heading_close' && t.tag === 'h1');
+        if (title < 0 || sections.length < 4) return;
+        const contents = new Token('html_block', '', 0);
+        contents.content = `<details class="contents"><summary>On this page</summary>
+            <nav aria-label="On this page"><ul>${sections.join('')}</ul></nav></details>\n`;
+        tokens.splice(title + 1, 0, contents);
     });
 }
 

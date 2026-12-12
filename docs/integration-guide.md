@@ -3,7 +3,7 @@ layout: base.njk
 title: 'Integration Guide'
 order: 1
 tags: docs
-section: Usage
+section: Integrate
 ---
 
 # Integration Guide

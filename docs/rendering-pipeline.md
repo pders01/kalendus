@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'Rendering Pipeline'
-order: 9
+order: 3
 tags: docs
-section: Internals
+section: Contribute
 ---
 
 # Rendering Pipeline

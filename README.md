@@ -1,6 +1,8 @@
-# kalendus
+# Kalendus
 
-A responsive calendar web component built with Lit 3.x and TypeScript. Multiple view modes, overlapping event handling, per-instance localization, and CSS design tokens.
+Kalendus is a Lit web component for Day, Week, Month, and Year calendars. It handles overlapping events, per-instance localization, and custom themes.
+
+[Install](#installation) · [Run the example](#quick-usage) · [Find a guide](#documentation-map)
 
 [![Play the 21-second Kalendus showcase: Day, Week, Month, and Year views, themes, and locales](assets/demo-preview.png)](assets/demo.gif)
 
@@ -53,6 +55,15 @@ Each instance auto-detects its locale from `<html lang="...">`. Override per-ins
 <lms-calendar locale="es"></lms-calendar>
 <lms-calendar locale="zh-Hans"></lms-calendar>
 ```
+
+## Documentation Map
+
+- **Get started:** [Define entries and set properties](docs/library-usage.md) or [connect HTML, React, or Lit](docs/integration-guide.md).
+- **Load data:** [Listen for committed ranges](docs/events.md#calendar-state-change), [connect the optional API server](docs/api-server.md), or [use the Expo bridge](https://github.com/pders01/kalendus/blob/main/expo-bridge/README.md).
+- **Customize the calendar:** [Size the views](docs/layout-and-positioning.md), [choose a theme](docs/theming.md), or [override CSS tokens](docs/css-tokens.md).
+- **Handle interactions:** [Respond to activation and export](docs/events.md#cancelable-entry-requests) or [enable move and resize proposals](docs/events.md#entry-change-requests-opt-in).
+- **Get help:** [Troubleshoot common issues](docs/troubleshooting.md) or [check upgrade instructions](docs/release-notes.md).
+- **Contribute:** [Set up and test changes](docs/developer-guide.md), [explore the architecture](docs/architecture.md), or [trace the rendering pipeline](docs/rendering-pipeline.md).
 
 ## Features
 
@@ -212,25 +223,6 @@ lms-calendar {
 ```
 
 See [Theming Reference](docs/theming.md) for all 5 built-in themes, color format support, and quick-start examples. For supported overrides, see the [CSS Token Reference](docs/css-tokens.md).
-
-## Documentation Map
-
-| Audience               | Document                                                                             | Highlights                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Upgrading              | [Release Notes](docs/release-notes.md)                                               | Changes by version and upgrade notes                                       |
-| Integrators            | [Integration Guide](docs/integration-guide.md)                                       | Framework recipes, theming tokens, analytics hooks                         |
-| Application Developers | [Library Usage](docs/library-usage.md)                                               | API surface, data contracts, DOM events                                    |
-| CSS / Design Systems   | [CSS Token Reference](docs/css-tokens.md)                                            | CSS custom properties by category                                          |
-| CSS / Design Systems   | [Theming Reference](docs/theming.md)                                                 | Built-in themes, color formats, quick-start examples                       |
-| Events                 | [Events Reference](docs/events.md)                                                   | State snapshots, cancelable requests, diagnostics and legacy notifications |
-| Layout                 | [Layout & Positioning](docs/layout-and-positioning.md)                               | Height requirements, responsive behavior, all-day events                   |
-| Troubleshooting        | [Troubleshooting](docs/troubleshooting.md)                                           | Top consumer issues and fixes                                              |
-| Component Contributors | [Developer Guide](docs/developer-guide.md)                                           | Internal architecture, debugging tips, adding locales                      |
-| Rendering Internals    | [Rendering Pipeline](docs/rendering-pipeline.md)                                     | Segment preparation, time-grid layout, condensed weeks and density         |
-| Architecture           | [Architecture Overview](docs/architecture.md)                                        | Component tree, technologies, design patterns                              |
-| Design Tokens          | [Design Token Refactoring](docs/design-token-refactoring.md)                         | Historical: token audit and proposed hierarchy                             |
-| Backend/API            | [API Server Guide](docs/api-server.md)                                               | Source/local-tarball REST + SSE backend and adapters                       |
-| Expo / React Native    | [Native Bridge](https://github.com/pders01/kalendus/blob/main/expo-bridge/README.md) | Source bridge, self-contained build and separate native verification       |
 
 ## Testing
 

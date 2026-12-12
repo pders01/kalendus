@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'Theming Reference'
-order: 4
+order: 2
 tags: docs
-section: Usage
+section: Customize
 ---
 
 # Theming & CSS Custom Properties

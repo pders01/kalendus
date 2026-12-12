@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'Release Notes'
-order: 2.5
+order: 2
 tags: docs
-section: Getting Started
+section: Help & releases
 ---
 
 # Release Notes

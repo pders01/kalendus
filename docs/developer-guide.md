@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'Developer Guide'
-order: 8
+order: 1
 tags: docs
-section: Internals
+section: Contribute
 ---
 
 # Developer Guide

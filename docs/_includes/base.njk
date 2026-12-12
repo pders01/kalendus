@@ -46,6 +46,15 @@
     }
 
     /* ── Header ──────────────────────────────────── */
+    .skip-link {
+      position: fixed;
+      z-index: 110;
+      inset: 6px auto auto 6px;
+      padding: 8px 12px;
+      background: var(--clr-bg);
+      color: var(--clr-accent);
+    }
+    .skip-link:not(:focus) { clip-path: inset(50%); }
     .site-header {
       position: fixed; top: 0; left: 0; right: 0;
       z-index: 100;
@@ -93,7 +102,7 @@
       background: var(--clr-accent-subtle);
       color: var(--clr-accent);
     }
-    .sidebar nav a.active {
+    .sidebar nav a[aria-current="page"] {
       background: var(--clr-accent-subtle);
       color: var(--clr-accent);
       font-weight: 600;
@@ -119,7 +128,19 @@
       border-radius: 6px;
       cursor: pointer;
     }
-    :where(a, button, .table-scroll, pre):focus-visible {
+    .contents { margin-block-end: 1rem; }
+    .contents summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--clr-accent);
+      padding-block: 0.5rem;
+    }
+    @media (pointer: coarse) {
+      .sidebar nav a, .contents a, .contents summary { min-block-size: 44px; }
+      .contents a { display: inline-block; padding-block: 0.6rem; }
+      .sidebar nav a { padding-block: 11px; }
+    }
+    :where(a, button, summary, .table-scroll, pre):focus-visible {
       outline: 3px solid var(--clr-accent);
       outline-offset: 2px;
     }
@@ -219,6 +240,7 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to main content</a>
   <header class="site-header">
     <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="docs-sidebar" hidden>Navigation</button>
     <a href="{{ '/' | url }}">Kalendus</a>
@@ -231,18 +253,18 @@
       {%- for doc in collections.docs %}
         {%- if doc.data.section != currentSection %}
           {%- set currentSection = doc.data.section %}
-          <div class="nav-section">{{ currentSection }}</div>
+          <h2 class="nav-section">{{ currentSection }}</h2>
         {%- endif %}
-        <a href="{{ doc.url | url }}" {% if doc.url == page.url %}class="active" aria-current="page"{% endif %}>
+        <a href="{{ doc.url | url }}" {% if doc.url == page.url %}aria-current="page"{% endif %}>
           {{ doc.data.title }}
         </a>
       {%- endfor %}
     </nav>
   </aside>
 
-  <main class="main">
-    <p class="docs-version">These guides follow the main branch and can describe unreleased features.
-      See <a href="{{ '/docs/release-notes/' | url }}#0130">Release Notes</a> for the published 0.13.0 package.</p>
+  <main class="main" id="main" tabindex="-1">
+    <p class="docs-version">Guides follow main and may include unreleased features.
+      Published: <a href="{{ '/docs/release-notes/' | url }}#0130">0.13.0 release notes</a>.</p>
     {{ content | safe }}
   </main>
   <script>

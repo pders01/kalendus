@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'Architecture'
-order: 10
+order: 2
 tags: docs
-section: Internals
+section: Contribute
 ---
 
 # Architecture
@@ -66,4 +66,4 @@ On an `entries` change the root normalizes and sorts a separate array, retaining
 
 The source tree above describes implementation modules, not import paths. Use [Library Usage](./library-usage.md) for the public package root (`@jpahd/kalendus`), built-in theme exports, and the opt-in `@jpahd/kalendus/entry-interactions` subpath. Helpers such as `LayoutCalculator`, `SlotManager`, and `calendarModel` are internal.
 
-For deeper internals, see the [Developer Guide](developer-guide.md), [Rendering Pipeline](rendering-pipeline.md), and [canonical locale workflow](https://github.com/pders01/kalendus/blob/main/src/locales/README.md). The [Rendering Calculations](rendering-calculations.md) page is historical.
+For deeper internals, see the [Developer Guide](developer-guide.md), [Rendering Pipeline](rendering-pipeline.md), and [canonical locale workflow](https://github.com/pders01/kalendus/blob/main/src/locales/README.md).

@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'Layout & Positioning'
-order: 6
+order: 1
 tags: docs
-section: Layout
+section: Customize
 ---
 
 # Layout & Positioning Guide

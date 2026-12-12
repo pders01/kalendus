@@ -1,9 +1,9 @@
 ---
 layout: base.njk
 title: 'Library Usage'
-order: 2
+order: 1
 tags: docs
-section: Usage
+section: Get started
 ---
 
 # Using Kalendus as a Library
