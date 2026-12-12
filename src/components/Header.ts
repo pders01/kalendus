@@ -11,6 +11,11 @@ import { getMessages } from '../lib/messages.js';
 import type { ViewMode } from '../lib/ViewStateController.js';
 import { getWeekDates, type FirstDayOfWeek } from '../lib/weekStartHelper.js';
 
+function todayDate(): CalendarDate {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+}
+
 @customElement('lms-calendar-header')
 export default class Header extends LitElement {
     @property({ type: String })
@@ -49,13 +54,11 @@ export default class Header extends LitElement {
         .controls {
             box-sizing: border-box;
             min-block-size: var(--header-height, 3.5em);
-            inline-size: 100%;
             display: grid;
-            grid-template-areas: 'info' 'identity' 'navigation' 'views';
-            grid-template-columns: minmax(0, 1fr);
+            grid-template: 'info' 'identity' 'navigation' 'views' / minmax(0, 1fr);
             align-items: center;
-            gap: 0.75em 1em;
-            padding: 0.75em 0.5em;
+            gap: 0.35em;
+            padding: 0.35em 0.5em;
             border-block-end: 1px solid var(--separator-light);
         }
 
@@ -73,54 +76,47 @@ export default class Header extends LitElement {
         }
         .info {
             grid-area: info;
-            justify-self: stretch;
         }
 
-        /* A normal phone gets period + compact navigation, then view controls.
-           Very narrow/enlarged embeds keep the safe stacked default. */
+        /* Let the title and switcher each use the full phone width. */
         @container (min-width: 20em) {
             .controls {
-                grid-template-areas: 'info info navigation' 'identity views views';
-                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(min-content, 8em);
-                gap: 0.5em;
+                grid-template:
+                    'info navigation' 'identity identity' 'views views'
+                    / minmax(0, 1fr) minmax(min-content, 9em);
+                gap: 0.25em 0.5em;
+                padding-block: 0.5em;
             }
-            .period-title {
-                min-block-size: 2.6em;
+            .context {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
             }
-            .info,
-            .calendar-title {
-                padding-inline-start: var(
-                    --header-info-padding-inline-start,
-                    var(--header-info-padding-left, 0)
-                );
-            }
-            .buttons {
-                padding-inline-end: var(
-                    --header-buttons-padding-inline-end,
-                    var(--header-buttons-padding-right, 0)
-                );
+            button[name='today'] {
+                white-space: nowrap;
             }
         }
 
         @container (min-width: 40em) {
             .controls {
-                grid-template-areas: 'info navigation' 'identity navigation' 'views views';
-                grid-template-columns: minmax(0, 1fr) minmax(0, 12em);
+                grid-template:
+                    'info navigation' 'identity navigation' 'views views'
+                    / minmax(0, 1fr) minmax(0, 12em);
                 gap: 0.25em 1em;
-            }
-            .period-title {
-                min-block-size: 0;
+                padding-block: 0.75em;
             }
         }
 
         @container (min-width: 64em) {
             .controls {
-                grid-template-areas: 'info navigation views' 'identity navigation views';
-                grid-template-columns: minmax(0, 1fr) minmax(0, 14em) minmax(0, 20em);
+                grid-template:
+                    'info navigation views' 'identity navigation views'
+                    / minmax(0, 1fr) minmax(0, 14em) minmax(0, 20em);
             }
         }
 
+        /* Reserve space for the longest period without exposing inactive labels. */
         .period-title {
+            display: grid;
+            align-items: center;
             margin: 0;
             font-size: 1.25em;
             font-weight: 700;
@@ -139,12 +135,6 @@ export default class Header extends LitElement {
             font-size: 0.875em;
         }
 
-        /* Reserve space for the longest period label at this width without
-           exposing the inactive labels to assistive technology. */
-        .period-title {
-            display: grid;
-            align-content: center;
-        }
         .view-detail {
             grid-area: 1 / 1;
             visibility: hidden;
@@ -179,12 +169,7 @@ export default class Header extends LitElement {
         .context {
             grid-area: views;
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            align-items: stretch;
             min-inline-size: 0;
-            max-inline-size: 100%;
-            box-sizing: border-box;
-            gap: 0;
             background: var(--context-bg);
             border-radius: var(--border-radius-sm);
             padding: 0.15em;
@@ -205,37 +190,15 @@ export default class Header extends LitElement {
             box-shadow: var(--active-indicator-shadow);
         }
 
-        @container (min-width: 22em) {
-            .context {
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-            }
-        }
-
         .buttons {
             grid-area: navigation;
             display: grid;
-            grid-template-columns: auto minmax(min-content, 2fr) auto;
-            align-items: stretch;
-            min-inline-size: 0;
+            grid-template-columns: auto minmax(min-content, 1fr) auto;
             padding-inline-end: var(
                 --header-buttons-padding-inline-end,
                 var(--header-buttons-padding-right, 1em)
             );
             gap: 0.25em;
-        }
-
-        button[name='today'] {
-            white-space: normal;
-            overflow-wrap: normal;
-        }
-
-        @container (max-width: 19.999em) {
-            .buttons {
-                grid-template-columns: auto minmax(0, 1fr) auto;
-            }
-            button[name='today'] {
-                overflow-wrap: anywhere;
-            }
         }
 
         /* The switcher already names itself. Use the same compact tracks in
@@ -244,20 +207,13 @@ export default class Header extends LitElement {
             .without-title .calendar-title {
                 display: none;
             }
-            .without-title .context {
-                grid-column: 1 / -1;
-            }
-        }
-        @container (width < 20em) {
             .period-title {
                 min-block-size: 2lh;
             }
-            .controls {
-                row-gap: 0.35em;
-                padding-block: 0.35em;
-            }
-            .controls.without-title {
-                grid-template-areas: 'info' 'navigation' 'views';
+        }
+        @container (width < 20em) {
+            .context {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
 
@@ -270,15 +226,6 @@ export default class Header extends LitElement {
                 min-block-size: 44px;
                 min-inline-size: 44px;
             }
-            @container (min-width: 20em) and (max-width: 40em) {
-                .controls {
-                    /* Three 44px targets, gaps, and the legacy end-padding token. */
-                    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(min-content, 10em);
-                }
-                .buttons {
-                    grid-template-columns: auto minmax(44px, 1fr) auto;
-                }
-            }
         }
         @media (forced-colors: active) {
             button:focus-visible {
@@ -288,12 +235,7 @@ export default class Header extends LitElement {
     `;
 
     override render(): TemplateResult<1> {
-        const now = new Date();
-        const date = this.activeDate ?? {
-            year: now.getFullYear(),
-            month: now.getMonth() + 1,
-            day: now.getDate(),
-        };
+        const date = this.activeDate ?? todayDate();
         const msg = getMessages(this.locale);
         const dates = this.visibleDates?.length
             ? this.visibleDates
@@ -341,15 +283,8 @@ export default class Header extends LitElement {
     private _handleTodayClick(e: Event) {
         e.stopPropagation(); // Prevent triggering _dispatchSwitchDate
 
-        const today = new Date();
-        const todayDate = {
-            day: today.getDate(),
-            month: today.getMonth() + 1,
-            year: today.getFullYear(),
-        };
-
         const event = new CustomEvent('jumptoday', {
-            detail: { date: todayDate },
+            detail: { date: todayDate() },
             bubbles: true,
             composed: true,
         });

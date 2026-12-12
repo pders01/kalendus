@@ -132,7 +132,16 @@ export default class Year extends LitElement {
         .scroll-container {
             block-size: 100%;
             overflow: auto;
-            background: var(--background-color);
+            /* The local covers move with the grid, uncovering only the edge
+               shadows that lead to more columns. Works in either direction. */
+            --_paper: var(--background-color, Canvas);
+            --_edge: color-mix(in srgb, currentColor 22%, transparent);
+            background:
+                linear-gradient(var(--_paper) 0 0) left / 1em 100% local,
+                linear-gradient(var(--_paper) 0 0) right / 1em 100% local,
+                linear-gradient(to right, var(--_edge), transparent) left / 1em 100%,
+                linear-gradient(to left, var(--_edge), transparent) right / 1em 100% var(--_paper);
+            background-repeat: no-repeat;
             scroll-padding: 1em 0.75em;
         }
         /* Measure inside the scrollbar so sticky headings fit the usable width. */
@@ -394,6 +403,15 @@ export default class Year extends LitElement {
         @media (pointer: coarse) {
             :host {
                 --_target-min: max(44px, 1.85em);
+            }
+            /* Spend the side insets before panning eight 44px columns. */
+            @container (356px <= width < 376px) {
+                .year-grid {
+                    padding-inline: 2px;
+                }
+                button:focus-visible {
+                    outline-offset: -2px;
+                }
             }
             /* A single-column touch overview has no neighboring weeks to align. */
             @container (inline-size < 48em) {

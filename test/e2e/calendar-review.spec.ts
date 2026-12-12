@@ -28,6 +28,72 @@ test('opens Mobile View inside the configured phone canvas', async ({ page }) =>
     await expect.poll(async () => (await frame.boundingBox())?.height).toBe(667);
 });
 
+test('keeps phone titles and localized view names whole without squeezing touch targets', async ({
+    page,
+}, info) => {
+    for (const [id, width] of [
+        ['default-theme', 360],
+        ['year-view', 360],
+        ['locale-french', 360],
+        ['locale-japanese', 360],
+        ['locale-italian', 390],
+        ['locale-finnish', 390],
+        ['locale-ukrainian', 390],
+    ] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(story(`components-kalendus--${id}`));
+        const header = page.locator('lms-calendar-header');
+        await expect(header.locator('.calendar-title')).toBeVisible();
+        const labels = header.locator('.calendar-title > span, button');
+        await expect(labels).toHaveCount(8);
+        const broken = await labels.evaluateAll((elements) =>
+            elements
+                .filter((element) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(element);
+                    const box = element.getBoundingClientRect();
+                    return (
+                        range.getBoundingClientRect().height >
+                            parseFloat(getComputedStyle(element).fontSize) * 1.6 ||
+                        element.scrollWidth > element.clientWidth + 1 ||
+                        (element.matches('button') && Math.min(box.width, box.height) < 44)
+                    );
+                })
+                .map((element) => element.textContent?.trim()),
+        );
+        expect(broken, id).toEqual([]);
+        if (id === 'default-theme') {
+            const rows = page.locator('.agenda-event');
+            await expect(rows).toHaveCount(3);
+            await expect(rows.last()).toBeInViewport({ ratio: 0.99 });
+            await expect(page.locator('.agenda-time').last()).toBeInViewport({ ratio: 0.99 });
+        }
+        await capture(page, info, id);
+    }
+});
+
+test('fits a complete touch week in Year before resorting to horizontal panning', async ({
+    page,
+}, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(story('calendar-viewport-matrix--year'));
+    const viewport = page.locator('lms-calendar-year .scroll-container');
+    const sunday = viewport.locator('[data-date="2026-1-4"]');
+    await expect(sunday).toBeInViewport({ ratio: 0.99 });
+    expect((await sunday.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    const overflow = () => viewport.evaluate((el) => el.scrollWidth - el.clientWidth);
+    await expect.poll(overflow).toBe(0);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expect.poll(overflow).toBeGreaterThan(0);
+    await capture(page, info, 'year-start');
+    await viewport.evaluate((el) => {
+        el.scrollLeft = el.scrollWidth;
+    });
+    await expect(sunday).toBeInViewport({ ratio: 0.99 });
+    expect((await sunday.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    await capture(page, info, 'year-end');
+});
+
 test('starts Condensed Week with three readable days and fits fewer in a narrower canvas', async ({
     page,
 }) => {
@@ -311,6 +377,11 @@ test('reads and exports from Agenda, compares Week, and returns to the open even
     const agenda = calendar.locator('.accordion-agenda');
     const row = (name: RegExp) => agenda.getByRole('button', { name });
 
+    const count = tuesday.locator('.activity[data-count-summary]');
+    await expect(count).toHaveText('58');
+    await expect(count).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(count).toBeInViewport({ ratio: 0.99 });
+    await capture(page, info, 'dense-month-counts');
     await tuesday.tap();
     await row(/^Exhibition/).tap();
     await agenda.locator('header').getByRole('button', { name: 'Month', exact: true }).tap();

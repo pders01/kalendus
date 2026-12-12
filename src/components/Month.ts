@@ -188,15 +188,15 @@ export default class Month extends LitElement {
             visibility: visible;
         }
         .activity[data-count-summary] {
-            background: none;
-            border-radius: 0;
+            background: color-mix(in srgb, currentColor 12%, transparent);
+            border-radius: 1em;
             inline-size: auto;
-            block-size: 1em;
+            min-inline-size: 1.6em;
+            padding-inline: 0.25em;
+            text-align: center;
+            block-size: auto;
             font-size: max(12px, 0.75em);
-            line-height: 1;
-        }
-        :host([compact]) {
-            flex: 0 0 auto;
+            line-height: 1.1;
         }
         :host([compact]) .month {
             min-inline-size: max(19.25em, 308px);

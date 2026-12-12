@@ -897,7 +897,7 @@ export default class LMSCalendar extends LitElement {
             display: grid;
             grid-template-columns: minmax(0, 1fr);
             align-items: baseline;
-            gap: 0.65em;
+            gap: 0.65em 0.5em;
             inline-size: 100%;
             box-sizing: border-box;
             min-block-size: 44px;
@@ -910,7 +910,7 @@ export default class LMSCalendar extends LitElement {
             font: inherit;
             cursor: pointer;
         }
-        @container (min-width: 20em) {
+        @container (min-width: 18em) {
             .agenda-event {
                 grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr);
             }
