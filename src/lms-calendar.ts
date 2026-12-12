@@ -37,9 +37,8 @@ import {
     type NormalizedCalendarEntry,
     type ExpandedCalendarEntry as ModelExpandedEntry,
 } from './lib/calendarModel.js';
-import { parseColorWithDefault } from './lib/colorParser.js';
+import { normalizeColor, parseColorWithDefault } from './lib/colorParser.js';
 import { allDaySlotName, dateSlotKey } from './lib/entrySlots.js';
-import getColorTextWithContrast from './lib/getColorTextWithContrast.js';
 import type { LayoutResult } from './lib/LayoutCalculator.js';
 import {
     formatLocalizedDate,
@@ -2239,7 +2238,7 @@ export default class LMSCalendar extends LitElement {
         const messages = getMessages(this.locale);
         const heading = entry.heading || messages.noTitle;
         const spanRange = formatMonthSpanRange(entry, this.locale);
-        const [color] = getColorTextWithContrast(entry.color);
+        const color = normalizeColor(entry.color, 'white');
         const time = entry.isAllDay ? messages.allDay : this._timeLabel(entry.time);
         const timeLabel = entry.isAllDay ? nothing : html`<bdi class="agenda-time">${time}</bdi>`;
         const label = accordion
@@ -2359,7 +2358,7 @@ export default class LMSCalendar extends LitElement {
         const elements = joinVisibleSpans(visible).map((run) => {
             const { entry, row } = run;
             if (entry.isAllDay) return this._renderAllDayBar(run, 'month');
-            const [color] = getColorTextWithContrast(entry.color);
+            const color = normalizeColor(entry.color, 'white');
             return this._composeEntry({
                 index: entry.originalIndex,
                 slot: dateSlotKey(entry.date.start),

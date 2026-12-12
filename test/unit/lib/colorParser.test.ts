@@ -22,6 +22,14 @@ describe('colorParser', () => {
         'rgb(1px 2 3)',
         'rgb(1foo 2 3)',
         'rgb(1 2 3 / nope)',
+        'rgb(1 2 3 / 1e999)',
+        'rgb(1 2 3 / -1000001)',
+        'rgba(0%, 128, 50%, .5)',
+        'color(srgb 1, 0, 0)',
+        'oklch(0.5 0.1 2e6turn)',
+        '#12345',
+        '#1234567',
+        '#1234567z',
         'rgb(1, 2 3)',
         'rgb(1, 2, 3 / .5)',
         'rgb(1,,2,3)',
@@ -447,6 +455,16 @@ describe('colorParser', () => {
         it('should return undefined for unsupported color spaces', () => {
             expect(parseColor('color(display-p3 1 0 0)')).to.be.undefined;
         });
+    });
+
+    it('uses the channel scales and hue units of the validated function', () => {
+        expect(parseColor('rgb(10% 12.5 2e2 / .25)')).to.deep.equal([26, 13, 200]);
+        expect(parseColor('color(srgb 2.5e-1 75% 0/.7)')).to.deep.equal([64, 191, 0]);
+        expect(parseColor('color(xyz-d50 0.3 0.5 0.7 / 30%)')).to.deep.equal([0, 216, 242]);
+        expect(parseColor('lab(65% 20% -10%)')).to.deep.equal([194, 142, 181]);
+        expect(parseColor('lch(65% 20% 0.25turn)')).to.deep.equal([172, 157, 103]);
+        expect(parseColor('oklab(65% 20% -10%)')).to.deep.equal([176, 122, 166]);
+        expect(parseColor('oklch(65% 20% 0.25turn)')).to.deep.equal([162, 141, 84]);
     });
 
     describe('parseColor – MDN cross-reference (#bada55)', () => {

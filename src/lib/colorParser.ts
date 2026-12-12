@@ -164,82 +164,30 @@ const NAMED_COLORS: Record<string, RGBTuple> = {
 // ── Hex parser ──────────────────────────────────────────────────────────
 function parseHex(input: string): RGBTuple | undefined {
     const hex = input.startsWith('#') ? input.slice(1) : input;
-    let r: number, g: number, b: number;
-
-    if (/^[a-f\d]{3}$/i.test(hex)) {
-        // #rgb
-        r = parseInt(hex[0] + hex[0], 16);
-        g = parseInt(hex[1] + hex[1], 16);
-        b = parseInt(hex[2] + hex[2], 16);
-    } else if (/^[a-f\d]{4}$/i.test(hex)) {
-        // #rgba — ignore alpha
-        r = parseInt(hex[0] + hex[0], 16);
-        g = parseInt(hex[1] + hex[1], 16);
-        b = parseInt(hex[2] + hex[2], 16);
-    } else if (/^[a-f\d]{6}$/i.test(hex)) {
-        // #rrggbb
-        r = parseInt(hex.slice(0, 2), 16);
-        g = parseInt(hex.slice(2, 4), 16);
-        b = parseInt(hex.slice(4, 6), 16);
-    } else if (/^[a-f\d]{8}$/i.test(hex)) {
-        // #rrggbbaa — ignore alpha
-        r = parseInt(hex.slice(0, 2), 16);
-        g = parseInt(hex.slice(2, 4), 16);
-        b = parseInt(hex.slice(4, 6), 16);
-    } else {
-        return undefined;
+    // Validate alpha when present, but only decode the three opaque channels.
+    if (/^[a-f\d]{3,4}$/.test(hex)) {
+        return [parseInt(hex[0], 16) * 17, parseInt(hex[1], 16) * 17, parseInt(hex[2], 16) * 17];
     }
-
-    if (isNaN(r!) || isNaN(g!) || isNaN(b!)) return undefined;
-    return [r!, g!, b!];
-}
-
-// ── rgb()/rgba() parser ─────────────────────────────────────────────────
-function parseRgb(input: string): RGBTuple | undefined {
-    // Match both rgb() and rgba(), comma and space syntax
-    const match = input.match(/^rgba?\(\s*([^\s,)]+)[\s,]+([^\s,)]+)[\s,]+([^\s,/)]+)/i);
-    if (!match) return undefined;
-
-    const values = [match[1], match[2], match[3]].map((v) => {
-        const trimmed = v.trim();
-        if (trimmed.endsWith('%')) {
-            return Math.round((parseFloat(trimmed) / 100) * 255);
-        }
-        return Math.round(parseFloat(trimmed));
-    });
-
-    if (values.some((v) => isNaN(v))) return undefined;
-    return [clamp(values[0]), clamp(values[1]), clamp(values[2])];
-}
-
-// ── hsl()/hsla() parser ─────────────────────────────────────────────────
-function parseHsl(input: string): RGBTuple | undefined {
-    const match = input.match(/^hsla?\(\s*([^\s,)]+)[\s,]+([^\s,)]+)[\s,]+([^\s,/)]+)/i);
-    if (!match) return undefined;
-
-    // Parse hue with unit support
-    const hue = parseAngle(match[1].trim());
-    const sat = parsePercent(match[2].trim());
-    const lit = parsePercent(match[3].trim());
-
-    if (isNaN(hue) || isNaN(sat) || isNaN(lit)) return undefined;
-
-    return hslToRgb(hue, sat, lit);
+    if (/^[a-f\d]{6}([a-f\d]{2})?$/.test(hex)) {
+        return [
+            parseInt(hex.slice(0, 2), 16),
+            parseInt(hex.slice(2, 4), 16),
+            parseInt(hex.slice(4, 6), 16),
+        ];
+    }
+    return undefined;
 }
 
 function parseAngle(value: string): number {
-    if (value.endsWith('deg')) return parseFloat(value);
     if (value.endsWith('grad')) return parseFloat(value) * 0.9;
     if (value.endsWith('rad')) return (parseFloat(value) * 180) / Math.PI;
     if (value.endsWith('turn')) return parseFloat(value) * 360;
-    // Bare number = degrees
+    // Bare numbers and deg both use degrees.
     return parseFloat(value);
 }
 
 function parsePercent(value: string): number {
-    if (value.endsWith('%')) return parseFloat(value) / 100;
-    // Allow 0-1 range without %
-    return parseFloat(value);
+    return parsePercentOr(value, 1);
 }
 
 function hslToRgb(h: number, s: number, l: number): RGBTuple {
@@ -272,19 +220,6 @@ function hslToRgb(h: number, s: number, l: number): RGBTuple {
 }
 
 // ── hwb() parser ────────────────────────────────────────────────────────
-function parseHwb(input: string): RGBTuple | undefined {
-    const match = input.match(/^hwb\(\s*([^\s,)]+)[\s,]+([^\s,)]+)[\s,]+([^\s,/)]+)/i);
-    if (!match) return undefined;
-
-    const hue = parseAngle(match[1].trim());
-    const white = parsePercent(match[2].trim());
-    const black = parsePercent(match[3].trim());
-
-    if (isNaN(hue) || isNaN(white) || isNaN(black)) return undefined;
-
-    return hwbToRgb(hue, white, black);
-}
-
 function hwbToRgb(h: number, w: number, b: number): RGBTuple {
     w = Math.max(0, Math.min(1, w));
     b = Math.max(0, Math.min(1, b));
@@ -307,19 +242,6 @@ function hwbToRgb(h: number, w: number, b: number): RGBTuple {
 }
 
 // ── lab() parser (CIE Lab D50) ──────────────────────────────────────────
-function parseLab(input: string): RGBTuple | undefined {
-    const match = input.match(/^lab\(\s*([^\s,)]+)[\s,]+([^\s,)]+)[\s,]+([^\s,/)]+)/i);
-    if (!match) return undefined;
-
-    const L = parsePercentOr(match[1].trim(), 100); // L: 0-100 or 0%-100%
-    const a = parsePercentOr(match[2].trim(), 125); // a: -125 to 125
-    const b = parsePercentOr(match[3].trim(), 125);
-
-    if (isNaN(L) || isNaN(a) || isNaN(b)) return undefined;
-
-    return labToRgb(L, a, b);
-}
-
 function labToRgb(L: number, a: number, b: number): RGBTuple {
     // CIE Lab → XYZ (D50 white point)
     const fy = (L + 16) / 116;
@@ -334,33 +256,10 @@ function labToRgb(L: number, a: number, b: number): RGBTuple {
     const y = 1.0 * (fy > delta ? fy ** 3 : 3 * delta * delta * (fy - 4 / 29));
     const z = zn * (fz > delta ? fz ** 3 : 3 * delta * delta * (fz - 4 / 29));
 
-    // XYZ D50 → linear sRGB (via Bradford adaptation to D65, then to sRGB)
-    // Combined D50→sRGB matrix
-    const lr = 3.1338561 * x - 1.6168667 * y - 0.4906146 * z;
-    const lg = -0.9787684 * x + 1.9161415 * y + 0.033454 * z;
-    const lb = 0.0719453 * x - 0.2289914 * y + 1.4052427 * z;
-
-    return [
-        clamp(Math.round(gammaEncode(lr) * 255)),
-        clamp(Math.round(gammaEncode(lg) * 255)),
-        clamp(Math.round(gammaEncode(lb) * 255)),
-    ];
+    return xyzD50ToRgb(x, y, z);
 }
 
-// ── oklab() parser ──────────────────────────────────────────────────────
-function parseOklab(input: string): RGBTuple | undefined {
-    const match = input.match(/^oklab\(\s*([^\s,)]+)[\s,]+([^\s,)]+)[\s,]+([^\s,/)]+)/i);
-    if (!match) return undefined;
-
-    const L = parsePercentOr(match[1].trim(), 1); // L: 0-1 or 0%-100%
-    const a = parsePercentOr(match[2].trim(), 0.4); // a: -0.4 to 0.4
-    const b = parsePercentOr(match[3].trim(), 0.4);
-
-    if (isNaN(L) || isNaN(a) || isNaN(b)) return undefined;
-
-    return oklabToRgb(L, a, b);
-}
-
+// ── OKLab → sRGB ─────────────────────────────────────────────────────────
 function oklabToRgb(L: number, a: number, b: number): RGBTuple {
     // OKLab → LMS (approximate inverse)
     const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
@@ -382,70 +281,6 @@ function oklabToRgb(L: number, a: number, b: number): RGBTuple {
         clamp(Math.round(gammaEncode(lg) * 255)),
         clamp(Math.round(gammaEncode(lb) * 255)),
     ];
-}
-
-// ── oklch() parser ──────────────────────────────────────────────────────
-function parseOklch(input: string): RGBTuple | undefined {
-    const match = input.match(/^oklch\(\s*([^\s,)]+)[\s,]+([^\s,)]+)[\s,]+([^\s,/)]+)/i);
-    if (!match) return undefined;
-
-    const L = parsePercentOr(match[1].trim(), 1); // L: 0-1 or 0%-100%
-    const C = parsePercentOr(match[2].trim(), 0.4); // C: 0-0.4
-    const H = parseAngle(match[3].trim()); // Hue angle
-
-    if (isNaN(L) || isNaN(C) || isNaN(H)) return undefined;
-
-    // Convert oklch → oklab
-    const hRad = (H * Math.PI) / 180;
-    return oklabToRgb(L, C * Math.cos(hRad), C * Math.sin(hRad));
-}
-
-// ── lch() parser (CIE LCH — cylindrical Lab) ───────────────────────────
-function parseLch(input: string): RGBTuple | undefined {
-    const match = input.match(/^lch\(\s*([^\s,)]+)[\s,]+([^\s,)]+)[\s,]+([^\s,/)]+)/i);
-    if (!match) return undefined;
-
-    const L = parsePercentOr(match[1].trim(), 100); // L: 0-100 or 0%-100%
-    const C = parsePercentOr(match[2].trim(), 150); // C: 0-150
-    const H = parseAngle(match[3].trim()); // Hue angle
-
-    if (isNaN(L) || isNaN(C) || isNaN(H)) return undefined;
-
-    // Convert lch → lab
-    const hRad = (H * Math.PI) / 180;
-    return labToRgb(L, C * Math.cos(hRad), C * Math.sin(hRad));
-}
-
-// ── color() function parser ─────────────────────────────────────────────
-// Supports color(srgb r g b), color(xyz-d50 x y z), color(xyz-d65 x y z)
-function parseColorFn(input: string): RGBTuple | undefined {
-    const match = input.match(/^color\(\s*([\w-]+)\s+([^\s,)]+)[\s,]+([^\s,)]+)[\s,]+([^\s,/)]+)/i);
-    if (!match) return undefined;
-
-    const space = match[1].toLowerCase();
-    const v1 = parsePercentOrPlain(match[2].trim());
-    const v2 = parsePercentOrPlain(match[3].trim());
-    const v3 = parsePercentOrPlain(match[4].trim());
-
-    if (isNaN(v1) || isNaN(v2) || isNaN(v3)) return undefined;
-
-    if (space === 'srgb') {
-        return [
-            clamp(Math.round(v1 * 255)),
-            clamp(Math.round(v2 * 255)),
-            clamp(Math.round(v3 * 255)),
-        ];
-    }
-
-    if (space === 'xyz-d50') {
-        return xyzD50ToRgb(v1, v2, v3);
-    }
-
-    if (space === 'xyz-d65' || space === 'xyz') {
-        return xyzD65ToRgb(v1, v2, v3);
-    }
-
-    return undefined;
 }
 
 function xyzD50ToRgb(x: number, y: number, z: number): RGBTuple {
@@ -474,12 +309,6 @@ function xyzD65ToRgb(x: number, y: number, z: number): RGBTuple {
     ];
 }
 
-/** Parse a value as a plain number or percentage (where 100% = 1.0). */
-function parsePercentOrPlain(value: string): number {
-    if (value.endsWith('%')) return parseFloat(value) / 100;
-    return parseFloat(value);
-}
-
 // ── Shared helpers ──────────────────────────────────────────────────────
 
 /** Parse a value that can be either a number or a percentage of a reference. */
@@ -504,55 +333,94 @@ const NUMBER = '[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?';
 const NUMBER_TOKEN = new RegExp(`^${NUMBER}%?$`);
 const ANGLE_TOKEN = new RegExp(`^${NUMBER}(?:deg|grad|rad|turn)?$`);
 
-/** Validate the entire function before the conversion helpers use parseFloat. */
-function supportedFunction(input: string): boolean {
+/** Validate the entire function once, then convert the same three channel tokens. */
+function parseFunction(input: string): RGBTuple | undefined {
     const match = /^(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(([^()]*)\)$/.exec(input);
-    if (!match) return false;
-    const name = match[1];
+    if (!match) return undefined;
+    let name = match[1];
     let body = match[2].trim();
     if (name === 'color') {
         const space = /^(srgb|xyz|xyz-d50|xyz-d65)\s+/.exec(body);
-        if (!space || body.includes(',')) return false;
+        if (!space || body.includes(',')) return undefined;
+        name = space[1];
         body = body.slice(space[0].length);
     }
     let channels: string[];
     let alpha: string | undefined;
     if (body.includes(',')) {
-        if (body.includes('/')) return false;
+        if (body.includes('/')) return undefined;
         const parts = body.split(',').map((part) => part.trim());
-        if (parts.length !== 3 && parts.length !== 4) return false;
+        if (parts.length !== 3 && parts.length !== 4) return undefined;
         channels = parts.slice(0, 3);
         alpha = parts[3];
     } else {
         const parts = body.split('/');
-        if (parts.length > 2) return false;
+        if (parts.length > 2) return undefined;
         channels = parts[0].trim().split(/\s+/);
         alpha = parts[1]?.trim();
     }
-    if (channels.length !== 3) return false;
-    if (alpha !== undefined && !NUMBER_TOKEN.test(alpha)) return false;
+    if (channels.length !== 3) return undefined;
+    if (alpha !== undefined && !validToken(alpha, NUMBER_TOKEN)) return undefined;
+    const hueFirst = name === 'hsl' || name === 'hsla' || name === 'hwb';
+    const hueLast = name === 'lch' || name === 'oklch';
     for (const [i, channel] of channels.entries()) {
-        const hue =
-            ((name === 'hsl' || name === 'hsla' || name === 'hwb') && i === 0) ||
-            ((name === 'lch' || name === 'oklch') && i === 2);
-        if (!(hue ? ANGLE_TOKEN : NUMBER_TOKEN).test(channel)) return false;
-        if (
-            (name === 'hsl' || name === 'hsla' || name === 'hwb') &&
-            i > 0 &&
-            !channel.endsWith('%')
-        )
-            return false;
+        const hue = (hueFirst && i === 0) || (hueLast && i === 2);
+        if (!validToken(channel, hue ? ANGLE_TOKEN : NUMBER_TOKEN)) return undefined;
+        if (hueFirst && i > 0 && !channel.endsWith('%')) return undefined;
     }
     if (
         body.includes(',') &&
         (name === 'rgb' || name === 'rgba') &&
         new Set(channels.map((s) => s.endsWith('%'))).size > 1
     )
-        return false;
-    // Bound the numeric domain to prevent overflow in cubic/matrix conversion.
-    return [...channels, ...(alpha === undefined ? [] : [alpha])].every(
-        (s) => Number.isFinite(parseFloat(s)) && Math.abs(parseFloat(s)) <= 1e6,
-    );
+        return undefined;
+
+    const [x, y, z] = channels;
+    switch (name) {
+        case 'rgb':
+        case 'rgba':
+            return [rgbChannel(x), rgbChannel(y), rgbChannel(z)];
+        case 'hsl':
+        case 'hsla':
+            return hslToRgb(parseAngle(x), parsePercent(y), parsePercent(z));
+        case 'hwb':
+            return hwbToRgb(parseAngle(x), parsePercent(y), parsePercent(z));
+        case 'srgb':
+            return [srgbChannel(x), srgbChannel(y), srgbChannel(z)];
+        case 'xyz-d50':
+            return xyzD50ToRgb(parsePercent(x), parsePercent(y), parsePercent(z));
+        case 'xyz':
+        case 'xyz-d65':
+            return xyzD65ToRgb(parsePercent(x), parsePercent(y), parsePercent(z));
+        case 'lab':
+            return labToRgb(parsePercentOr(x, 100), parsePercentOr(y, 125), parsePercentOr(z, 125));
+        case 'oklab':
+            return oklabToRgb(parsePercent(x), parsePercentOr(y, 0.4), parsePercentOr(z, 0.4));
+        case 'lch':
+        case 'oklch': {
+            const ok = name === 'oklch';
+            const lightness = parsePercentOr(x, ok ? 1 : 100);
+            const chroma = parsePercentOr(y, ok ? 0.4 : 150);
+            const angle = (parseAngle(z) * Math.PI) / 180;
+            const convert = ok ? oklabToRgb : labToRgb;
+            return convert(lightness, chroma * Math.cos(angle), chroma * Math.sin(angle));
+        }
+        default:
+            return undefined;
+    }
+}
+
+// Bound every channel (even discarded alpha) before cubic/matrix conversion.
+function validToken(token: string, syntax: RegExp): boolean {
+    return syntax.test(token) && Math.abs(parseFloat(token)) <= 1e6;
+}
+
+function rgbChannel(token: string): number {
+    return clamp(Math.round(parsePercentOr(token, 255)));
+}
+
+function srgbChannel(token: string): number {
+    return clamp(Math.round(parsePercent(token) * 255));
 }
 
 /**
@@ -560,58 +428,10 @@ function supportedFunction(input: string): boolean {
  * Returns undefined for invalid/unsupported input, including transparent.
  */
 export function parseColor(input?: string): RGBTuple | undefined {
-    if (typeof input !== 'string' || !input.trim() || input.length > 512) return undefined;
+    if (typeof input !== 'string' || input.length > 512) return undefined;
     const trimmed = input.trim().toLowerCase();
-    if (trimmed.includes('(') && !supportedFunction(trimmed)) return undefined;
-
-    if (trimmed === 'transparent') return undefined;
-
-    // 1. Try hex (with or without #)
-    if (trimmed.startsWith('#') || /^[a-f\d]{3,8}$/i.test(trimmed)) {
-        return parseHex(trimmed);
-    }
-
-    // 2. Try rgb()/rgba()
-    if (trimmed.startsWith('rgb')) {
-        return parseRgb(trimmed);
-    }
-
-    // 3. Try hsl()/hsla()
-    if (trimmed.startsWith('hsl')) {
-        return parseHsl(trimmed);
-    }
-
-    // 4. Try hwb()
-    if (trimmed.startsWith('hwb')) {
-        return parseHwb(trimmed);
-    }
-
-    // 5. Try oklab() — must come before lab() since "oklab" starts with "o" not "l"
-    if (trimmed.startsWith('oklab')) {
-        return parseOklab(trimmed);
-    }
-
-    // 6. Try oklch()
-    if (trimmed.startsWith('oklch')) {
-        return parseOklch(trimmed);
-    }
-
-    // 7. Try lch()
-    if (trimmed.startsWith('lch')) {
-        return parseLch(trimmed);
-    }
-
-    // 8. Try lab()
-    if (trimmed.startsWith('lab')) {
-        return parseLab(trimmed);
-    }
-
-    // 9. Try color() function (srgb, xyz-d50, xyz-d65)
-    if (trimmed.startsWith('color')) {
-        return parseColorFn(trimmed);
-    }
-
-    // 10. Named color lookup
+    if (trimmed.includes('(')) return parseFunction(trimmed);
+    if (trimmed.startsWith('#') || /^[a-f\d]{3,8}$/.test(trimmed)) return parseHex(trimmed);
     if (Object.prototype.hasOwnProperty.call(NAMED_COLORS, trimmed))
         return [...NAMED_COLORS[trimmed]];
 
