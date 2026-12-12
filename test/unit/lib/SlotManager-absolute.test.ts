@@ -158,7 +158,7 @@ describe('SlotManager — absolute positioning path', () => {
                 { ...base, activeDate: undefined },
                 { ...base, firstDayOfWeek: 9 },
             ]) {
-                expect(sm.validatePosition(config as PositionConfig).valid).to.equal(false);
+                expect(() => sm.calculatePosition(config as PositionConfig)).to.throw(RangeError);
             }
         });
 
@@ -166,23 +166,20 @@ describe('SlotManager — absolute positioning path', () => {
             const outside = { year: 2026, month: 3, day: 10 };
             expect(sm.getWeekDayIndex(outside, date)).to.equal(-1);
             expect(sm.getIndexInDates(outside, [date])).to.equal(-1);
-            expect(
-                sm.validatePosition({ viewMode: 'week', date: outside, activeDate: date, time })
-                    .valid,
-            ).to.equal(false);
-            expect(
-                sm.validatePosition({
+            for (const viewMode of ['day', 'week'] as const) {
+                expect(() =>
+                    sm.calculatePosition({ viewMode, date: outside, activeDate: date, time }),
+                ).to.throw(RangeError, 'outside');
+            }
+            expect(() =>
+                sm.calculatePosition({
                     viewMode: 'week',
                     date: { ...date, day: 3 },
                     activeDate: date,
                     time,
                     weekDates: [date],
-                }).valid,
-            ).to.equal(false);
-            expect(
-                sm.validatePosition({ viewMode: 'day', date: outside, activeDate: date, time })
-                    .valid,
-            ).to.equal(false);
+                }),
+            ).to.throw(RangeError, 'outside');
         });
 
         it('preserves the column of a valid entry alongside civil-boundary padding', () => {
@@ -204,16 +201,21 @@ describe('SlotManager — absolute positioning path', () => {
                     time,
                 };
                 expect(sm.calculatePosition(config).dayIndex).to.equal(index);
-                expect(sm.validatePosition({ ...config, date: padding }).valid).to.equal(false);
-                expect(sm.validatePosition({ ...config, activeDate: padding }).valid).to.equal(
-                    false,
+                expect(() => sm.calculatePosition({ ...config, date: padding })).to.throw(
+                    RangeError,
+                    'Invalid entry date',
+                );
+                expect(() => sm.calculatePosition({ ...config, activeDate: padding })).to.throw(
+                    RangeError,
+                    'Invalid active date',
                 );
                 const malformed = { ...padding, day: 32 };
                 const offWeek = { ...padding, day: side === 'start' ? 1 : 9 };
                 for (const date of [malformed, offWeek, { ...padding, day: String(padding.day) }]) {
                     const dates = [...weekDates, date as CalendarDate];
-                    expect(sm.validatePosition({ ...config, weekDates: dates }).valid).to.equal(
-                        false,
+                    expect(() => sm.calculatePosition({ ...config, weekDates: dates })).to.throw(
+                        RangeError,
+                        'Invalid visible week dates',
                     );
                 }
             }
@@ -243,25 +245,20 @@ describe('SlotManager — absolute positioning path', () => {
         });
     });
 
-    describe('pxToTime helper', () => {
-        it('converts and clamps actual offsets and falls back on invalid scale tokens', () => {
-            const original = globalThis.getComputedStyle;
-            const host = {} as Element;
-            let token = '2';
-            globalThis.getComputedStyle = (() =>
-                ({
-                    getPropertyValue: () => token,
-                }) as unknown as CSSStyleDeclaration) as typeof getComputedStyle;
-            try {
-                expect(sm.pxToTime(120, host)).to.deep.equal({ hour: 1, minute: 0 });
-                expect(sm.pxToTime(-100, host)).to.deep.equal({ hour: 0, minute: 0 });
-                expect(sm.pxToTime(99999, host)).to.deep.equal({ hour: 23, minute: 59 });
-                token = '-1';
-                expect(sm.pxToTime(48, host)).to.deep.equal({ hour: 1, minute: 0 });
-                expect(() => sm.pxToTime(NaN, host)).to.throw(RangeError);
-            } finally {
-                globalThis.getComputedStyle = original;
-            }
-        });
+    it('accepts 24:00 only as the exclusive end of a timed slot', () => {
+        const date = { year: 2026, month: 3, day: 2 };
+        const midnight = { hour: 24, minute: 0 };
+        const time = { start: { hour: 23, minute: 59 }, end: midnight };
+        const config: PositionConfig = { viewMode: 'day', date, time };
+        expect(sm.calculatePosition(config).slotName).to.equal('timed');
+        for (const invalid of [
+            { start: midnight, end: midnight },
+            { ...time, end: { hour: 24, minute: 1 } },
+        ]) {
+            expect(() => sm.calculatePosition({ ...config, time: invalid })).to.throw(
+                RangeError,
+                'Invalid time interval',
+            );
+        }
     });
 });

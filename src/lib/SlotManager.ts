@@ -195,30 +195,6 @@ export class SlotManager {
     }
 
     /**
-     * Month view all-day positioning: uses all-day- prefixed date-based slots
-     */
-    public calculateMonthAllDayPosition(date: CalendarDate): SlotPosition {
-        if (!isValidCalendarDate(date)) throw new RangeError('Invalid entry date');
-        return {
-            slotName: allDaySlotName(date),
-            isAllDay: true,
-        };
-    }
-
-    /**
-     * Convert a pixel offset within a time column to a time object.
-     * Reads --minute-height from the host element. For future drag/resize interactions.
-     */
-    public pxToTime(px: number, hostEl: Element): { hour: number; minute: number } {
-        if (!Number.isFinite(px)) throw new RangeError('Pixel offset must be finite');
-        const rawHeight = parseFloat(getComputedStyle(hostEl).getPropertyValue('--minute-height'));
-        const minuteHeight = Number.isFinite(rawHeight) && rawHeight > 0 ? rawHeight : 0.8;
-        const totalMinutes = Math.round(px / minuteHeight);
-        const clamped = Math.max(0, Math.min(totalMinutes, 1439));
-        return { hour: Math.floor(clamped / 60), minute: clamped % 60 };
-    }
-
-    /**
      * Calculate which day of the week an entry belongs to (0-6, where 0 is the first day).
      * Internally caches the week-date→index map so repeated calls for the same
      * (activeDate, firstDayOfWeek) avoid re-allocating 7 Date objects and scanning.
@@ -352,24 +328,6 @@ export class SlotManager {
             Number.isInteger(date.day) &&
             this.getWeekDayIndex(date, activeDate, firstDay) !== -1
         );
-    }
-
-    /**
-     * Validate that a position configuration is valid, including its visible window.
-     */
-    public validatePosition(config: PositionConfig): {
-        valid: boolean;
-        error?: string;
-    } {
-        try {
-            this.calculatePosition(config);
-            return { valid: true };
-        } catch (error) {
-            return {
-                valid: false,
-                error: error instanceof Error ? error.message : 'Unknown validation error',
-            };
-        }
     }
 }
 
