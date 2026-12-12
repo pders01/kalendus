@@ -12,27 +12,43 @@ This describes the implementation in the [0.13.0 source revision](https://github
 
 ## Component Structure
 
+The root owns navigation, data, and disclosure state. It renders a shared header, one active view, and the inspector. Month renders its own weekday labels and can show a selected-date list; the opt-in accordion replaces its grid with Agenda. Day and Week share time-grid measurement and receive slotted entries. Year renders counts and drill-down controls, not entry cards.
+
+Selected source files:
+
 ```
 src/
 ├── lms-calendar.ts              # Main calendar component & global types
+├── entry-interactions.ts        # Opt-in move and resize requests
 ├── contracts.ts                 # Committed state, half-open range, entry requests
 ├── locales/                     # Canonical JSON source/catalogs; see its README
 ├── components/
 │   ├── Header.ts                # Navigation and view controls
-│   ├── Month.ts                 # Monthly calendar grid
+│   ├── CurrentDateController.ts # Refresh today's date across midnight
+│   ├── dateNavigation.ts        # Keyboard date navigation
+│   ├── Month.ts                 # Weekday labels, date grid and preview capacity
 │   ├── Week.ts                  # Weekly time-based view
 │   ├── Day.ts                   # Daily detailed view
 │   ├── Year.ts                  # Year overview with drill targets and density modes
 │   ├── Entry.ts                 # Individual event component
-│   ├── Context.ts               # Weekday header row (month view)
-│   └── Menu.ts                  # Event detail popover with ICS export
+│   ├── Context.ts               # Registered separately; not used for Month labels
+│   ├── TimeGridSizingController.ts # Shared Day/Week measurement and styles
+│   ├── Menu.ts                  # Non-modal inspector
+│   ├── entryExport.ts           # Cancelable export and error reporting
+│   └── serializeEntryIcs.ts     # On-demand single-event ICS generation
 ├── lib/
 │   ├── calendarModel.ts         # Civil-date validation, identity, bounded expansion
 │   ├── messages.ts              # Per-instance catalog resolution/loading and phrase helpers
 │   ├── localization.ts          # Locale-parameterized date/time formatting
 │   ├── ViewStateController.ts   # Per-instance view mode & date state
+│   ├── timedEntryChange.ts      # Validate move and resize proposals
+│   ├── timedLayout.ts           # Timed boxes and dense-group disclosure
 │   ├── LayoutCalculator.ts      # Overlap detection & box layout
-│   ├── SlotManager.ts           # Slot naming & CSS position generation
+│   ├── SlotManager.ts           # Position CSS and accessibility labels
+│   ├── entrySlots.ts            # Shared slot names and unpadded date keys
+│   ├── monthPreviews.ts         # Sparse preview lanes
+│   ├── monthSpans.ts            # Compact multi-day tracks
+│   ├── agendaEntries.ts         # Ordered, bounded event lists
 │   ├── allDayLayout.ts          # All-day event row allocation
 │   ├── weekStartHelper.ts       # Week start offset & locale mapping
 │   ├── weekDisplayContext.ts    # Condensed week display logic
@@ -51,7 +67,7 @@ src/
 
 - **Lit 3.x**: Modern web components with reactive properties and decorators
 - **TypeScript**: Type-safe development with strict mode
-- **Luxon**: Robust date/time manipulation and locale-aware formatting
+- **Intl and Luxon**: Gregorian formatting, civil-date arithmetic, ISO weeks and time-zone handling. `calendarModel.ts` resolves zoned endpoints for both ingestion and ICS export.
 - **iCalendar export**: the single-event RFC 5545 serializer loads on demand; browser tests parse its files with `ts-ics`.
 - **@lit/localize** (build-time only): Template extraction and generation via `lit-localize` CLI
 

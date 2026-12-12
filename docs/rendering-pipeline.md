@@ -18,7 +18,7 @@ The rendering pipeline has five stages:
 2. **Layout Calculation** — Overlapping timed entries are grouped and assigned depth, width, and offset.
 3. **All-Day Row Allocation** — Explicit all-day and legacy-promoted records are packed into rows. Explicit timed multi-day records stay timed.
 4. **Position CSS Generation** — `SlotManager` converts layout data into absolute-positioning styles.
-5. **DOM Rendering** — Day/Week components mount entries into named slots inside `position: relative` containers.
+5. **DOM Rendering** — The root assigns entries to named slots in Day and Week. Each timed column supplies a `position: relative` container.
 
 When `entries` changes, the root normalizes and sorts a separate array in `willUpdate()`. The same update prepares range-dependent caches; render helpers consume them and mount the component tree. `calendar-state-change` reports the initial and changed snapshots after the root render. It does not wait for descendants or geometry observers to finish.
 
@@ -39,7 +39,7 @@ Called in `willUpdate()` when entries or the derived range key changes. The key 
 
 ### `normalizeEntries()` / `expandEntries()`
 
-The model visits the entire assigned array, validating civil dates, kind, ID, zone, and any applicable time endpoints (including zoned DST gaps and ambiguities). Duplicate caller IDs or source objects use the first valid record. A nonarray is treated as empty without per-entry diagnostics. Caller objects are retained as canonical records, not mutated; the runtime tolerates a missing `heading` by rendering an empty string, but typed callers should still supply `CalendarEntry.heading`.
+The model validates the entire array, including entries outside the current view. It checks civil dates, kind, ID, zone, applicable time endpoints, and a string `heading` (which can be empty). For duplicate caller IDs or repeated source objects, the first valid record wins. A non-array assignment clears the entries and reports a collection issue at index `-1`, except for a `null` reset. Caller objects remain unchanged. See [entry diagnostics](./events.md#entry-diagnostics).
 
 For an entry spanning N days, expansion creates only segments intersecting the half-open visible range, with segment `date.start/end` adjusted to the displayed day. All-day inputs have inclusive date ends. Explicit timed entries represent one continuous interval with an exclusive end; interior segments use midnight boundaries, and an exclusive midnight end does not create another day. Canonical original endpoints remain available for activation/ICS export.
 
@@ -60,9 +60,7 @@ The map key for each expanded entry is the ISO date of its start day (`YYYY-MM-D
 
 ## 2. All-Day Detection
 
-### `_isEffectivelyAllDay()`
-
-The root now consumes `isAllDay` from the normalized model rather than recomputing it with a view helper. Explicit `kind: 'all-day'` ignores `time`. Explicit `kind: 'timed'` requires time endpoints and is never promoted, even across dates. A kind-less daily time window must pass validation before legacy promotion: reversed clock times can be rejected even across dates. Valid kind-less records are promoted for missing time, multi-day dates, an end-hour minus start-hour of at least 23, or `isContinuation: true`. Use explicit kinds rather than sentinel time windows; see [data contracts](./library-usage.md#data-contracts).
+`normalizeEntries()` sets `isAllDay` once, before expansion. Explicit `kind: 'all-day'` ignores `time`. Explicit `kind: 'timed'` requires time endpoints and is never promoted, even across dates. A kind-less daily time window must pass validation before legacy promotion: reversed clock times can be rejected even across dates. Valid kind-less records are promoted for missing time, multi-day dates, an end-hour minus start-hour of at least 23, or `isContinuation: true`. Use explicit kinds rather than sentinel time windows; see [data contracts](./library-usage.md#data-contracts).
 
 ---
 
@@ -76,18 +74,7 @@ Entries are sorted deterministically by start, descending duration, identity and
 
 A timed group opens a bounded panel for exactly those occurrences, leaving the timeline mounted. Dismissal returns focus to the count if still sufficiently visible, otherwise to the timeline. Week all-day totals instead replace the grid with the date's all-day list and restore the timed position when the grid returns. Neither action writes to the view-state controller. Those lists and the Month agenda share an event-row template; plain rows invoke the inspector, while accordion rows disclose details inline.
 
-For compatibility, the internal `LayoutCalculator` still defaults to cascade when called without a layout mode. Only that mode uses these rules:
-
-| Property  | Depth 0 (primary) | Depth > 0 (overlapping)                         |
-| --------- | ----------------- | ----------------------------------------------- |
-| `x`       | `0`               | `(depth / maxDepth) * (100 - minReadableWidth)` |
-| `width`   | `100`             | `100 - x`                                       |
-| `opacity` | `0.95`            | `max(0.85, 0.95 - depth * 0.05)`                |
-| `zIndex`  | `100`             | `101 + chronological paint index`               |
-
-**`minReadableWidth = 65`** — overlapping events are always at least 65% wide. The remaining 35% (`maxRange`) is distributed across depth levels via cascading offset so deeper events peek out from behind the primary.
-
-A single-event group always gets `x = 0, width = 100`. The opacity values above remain calculator metadata; root rendering uses opaque surfaces. Reusing a lane never reuses an earlier paint index. Standalone cascade can still occlude content; the root's columns/disclosure policy avoids treating that compatibility mode as a complete density solution.
+The internal calculator also supports a cascade layout for direct callers. The root explicitly requests columns, not cascade, and keeps cards opaque to prevent text from showing through. A single event occupies the full lane.
 
 ### Caching
 
@@ -106,7 +93,7 @@ A greedy first-fit algorithm that packs all-day events into rows without visual 
 1. Separate multi-day events (sorted by start day) from single-day events.
 2. Assign multi-day events first — they need a row that is free across **all** their days.
 3. Assign single-day events to the first available row on their day.
-4. Track occupancy with `rowOccupancy[day] = Set<row>`.
+4. Track occupied rows in a `Map<number, Set<number>>` keyed by day, plus the next free row per day.
 
 **Output:** `{ rowAssignments: Map<eventId, row>, totalRows: number }`.
 
@@ -122,7 +109,7 @@ Month filters the sparse lanes by each date's measured capacity. Week first deci
 
 ## 5. Absolute Positioning (SlotManager)
 
-`SlotManager` is the bridge between layout data and CSS. Its `generatePositionCSS()` method produces the inline `style` string for each entry.
+`SlotManager` is the bridge between layout data and CSS. Its `generatePositionCSS()` method supplies the positioning part of each timed entry's inline style. The root supplies the color, stacking direction, and marker label offset.
 
 ### Timed entries (absolute positioning)
 
@@ -133,7 +120,7 @@ height: calc(${durationMinutes} * var(--minute-height));
 width: ${layoutBox.width}%;
 inset-inline-start: ${layoutBox.x}%;
 z-index: ${layoutBox.zIndex};
-opacity: ${layoutBox.opacity};
+opacity: 1;
 ```
 
 The `top` and `height` formulas use the `--minute-height` token set by the shared sizing controller. `durationMinutes` comes from layout's effective minimum display geometry, not a separate CSS-only duration clamp. Offscreen week dates are rejected rather than silently placed in the first column.
@@ -160,7 +147,7 @@ All-day bars use a grid lane in their first visible date's slot. Their inline si
 
 ## 6. Time Grid Sizing
 
-`Day.ts` and `Week.ts` use `TimeGridSizingController` to observe the timed scroller, coalesce frame writes, reconnect observation, and cancel queued work on disconnect. A definite embed height bounds all four views; without one, Month grows in page flow and Day, Week, and Year get bounded fallbacks. Version 0.11.0 used the scrollable detail scale for Day/Week and left Month unsized; see [Height and Scrolling](./layout-and-positioning.md#height-and-scrolling). The 24-hour content cannot feed back into the timed viewport's size.
+`Day.ts` and `Week.ts` use `TimeGridSizingController` to observe the timed scroller, coalesce frame writes, reconnect observation, and cancel queued work on disconnect. A definite embed height bounds all four views; without one, Month grows in page flow and Day, Week, and Year get bounded fallbacks. See [Height and Scrolling](./layout-and-positioning.md#height-and-scrolling). The 24-hour content cannot feed back into the timed viewport's size.
 
 ### The `--minute-height` calculation
 
@@ -217,8 +204,10 @@ The Month grid and its compact contextual list stay in one flow. In a sized embe
     │   ├─ .time-header
     │   └─ .day-label
     ├─ .all-day-wrapper (when allDayRowCount > 0)
-    │   └─ .all-day
-    │       └─ <slot name="all-day">
+    │   └─ .all-day-container
+    │       ├─ .all-day-time-header
+    │       └─ .all-day
+    │           └─ <slot name="all-day">
     └─ .container (flex: 1, overflow)
         └─ .main.timeline (scrollable grid: time-column + content)
             ├─ .time-labels (grid-column: 1)
@@ -238,8 +227,9 @@ In Day, `.container` holds the `.main.timeline` scroller, which is the grid show
     │   ├─ .time-header
     │   └─ .day-label × N
     ├─ .peek-indicators (when condensed)
-    │   ├─ .peek-indicator (left)
-    │   └─ .peek-indicator (right)
+    │   ├─ .peek-indicator (previous)
+    │   ├─ .window-context (range and position)
+    │   └─ .peek-indicator (next)
     ├─ .all-day-wrapper (when allDayRowCount > 0)
     │   └─ .all-day-container (grid, --calendar-grid-columns-week)
     │       ├─ .all-day-time-header
@@ -305,7 +295,7 @@ The card puts the title first and time metadata second in either direction. Row 
 
 ### Entry.ts color handle
 
-Each timed entry renders an inline-start color indicator via a `::before` pseudo-element:
+A timed card renders an inline-start color indicator via a `::before` pseudo-element. Marker mode hides that handle and draws a separate duration mark instead:
 
 ```css
 :host::before {
@@ -331,7 +321,7 @@ Two layout caches avoid redundant computation:
 
 ### `_allDayLayoutCache` (composite key)
 
-- **Key:** Composite string including visible day offsets (so full-week and condensed layouts are cached separately).
+- **Key:** `viewMode:firstVisibleDate:dayCount`, using the first visible ISO date and number of columns.
 - **Value:** `{ placements, totalRows }`, with one placement per visible segment.
 - **Invalidation:** Cleared with range-dependent entry caches on entry/range/view changes.
 

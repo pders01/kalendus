@@ -77,12 +77,12 @@ lms-calendar {
 | Scenario                                    | Recommended steps                                                                                                                                                                        |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Add a new locale**                        | Follow the canonical catalog workflow below; never edit generated templates.                                                                                                             |
-| **Different condensed-window sizes**        | Override `--week-mobile-day-count` or `--week-day-count`. The controller automatically clamps between 1 and 7 days and re-centers around the active date.                                |
+| **Different condensed-window sizes**        | Override `--week-mobile-day-count` or `--week-day-count`. These are maxima. Week also checks the available width and centers the window on the active date.                                |
 | **All-day events overlap incorrectly**      | Prefer `kind: 'all-day'`; inspect bounded `allocateAllDayRows` inputs and stable IDs, not sentinel time heuristics.                                                                      |
 | **Performance spikes with huge entry sets** | Keep visible-range expansion bounded in `calendarModel.ts` and reuse normalized records/caches. Preserve segment-budget diagnostics.                                                     |
-| **Custom analytics on view changes**        | Listen for `switchview`, `switchdate`, `peek-navigate`, and `expand` events on `<lms-calendar>`. Drill targets (e.g., `'day'` vs `'month'`) are included in the `expand` detail payload. |
+| **Custom analytics on view changes**        | Use `calendar-state-change` for committed navigation. Only Year supplies `expand.detail.drillTarget`; Month and Week send `{ date }`. See [Events](./events.md#legacy-action-notifications). |
 
-### Testing Tips
+## Testing Tips
 
 - Unit tests live under `test/unit/`. Use `bun run test` for the Mocha suite or `bun run test -- --grep weekDisplayContext` to filter by a suite/test name. Adding a file path alone does not replace the configured test globs.
 - Use `bun run docs:sync` to regenerate docs sections deliberately. `bun run docs:build` checks those sections and builds the site without rewriting source files. Its link check covers internal anchors and pages, not runnable examples or external destinations.
@@ -130,7 +130,7 @@ By default, the packed calendar check validates Bundler and NodeNext declaration
 
 The packed browser smoke asserts a fixed public `activeDate`, checks that mounting in English requests no locale chunks, then verifies the rendered Arabic catalog after switching. A separate run serves HTTP 503 for the built Arabic chunk and checks the error event, usable English fallback, and Arabic direction. It observes the result of a same-document retry without requiring recovery, then reloads and verifies HTTP 200 and Arabic rendering. The resolver unit test separately shows that the same resolver can recover if its loader rejects once and succeeds on the next call; it does not simulate the browser's module map.
 
-### Investigate bundle size
+## Investigate bundle size
 
 Run `bun run build:all` and then `bun run report:bundle` to see the built files,
 gzip totals, and an approximate source-map breakdown of the eager calendar.
@@ -141,7 +141,9 @@ already included in the raw totals; source maps can leave template lines
 unmapped. Compare actual gzip totals across builds with the same Bun version,
 not sums of per-source estimates. `bun run checksize` remains the release gate.
 
-### Compare time-zone behavior with Temporal
+## Compare time-zone behavior with Temporal
+
+The calendar uses Luxon at runtime. This probe is optional and does not change the supported runtime versions.
 
 With Bun 1.4+ run `bun scripts/compare-temporal.mjs` to compare the calendar's
 wall-time resolution against native Temporal at 15-minute intervals on selected
@@ -199,4 +201,4 @@ The inspector is non-modal (top-layer popover with fallback), with no Tab trap/b
 
 - Keep date keys canonical (`YYYY-MM-DD`) across caches and map lookups.
 - Prefer declarative data flow (“compute once, read many”)—controllers and helper modules exist so views stay dumb.
-- When introducing new view-specific features, document their CSS tokens and event payloads in `README.md` plus the developer guide so integrators stay informed.
+- Document public inputs in [Library Usage](./library-usage.md), event payloads in [Events](./events.md), and supported style overrides in the [CSS Token Reference](./css-tokens.md). Link to those references from the README rather than duplicating the contracts.
