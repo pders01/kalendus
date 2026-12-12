@@ -10,11 +10,13 @@ Select the preview to play the GIF. See overlapping and multi-day events, five t
 
 ## Installation
 
-Install the latest published calendar and its Lit and Luxon peers:
+Install the latest published calendar (0.13.0) and its Lit and Luxon peers:
 
 ```bash
 bun add @jpahd/kalendus 'lit@^3.0.0' 'luxon@^3.4.4'
 ```
+
+Building from the current source instead? Lit is the only runtime peer.
 
 For a version-pinned install, see [Library Usage](docs/library-usage.md). Check the [Release Notes](docs/release-notes.md) for changes and upgrade instructions.
 

@@ -8,6 +8,11 @@ section: Help & releases
 
 # Release Notes
 
+## Unreleased
+
+- **Lit is the only runtime peer** for builds from current source. After upgrading to a build with this change, you can remove Luxon if nothing else in your app needs it. Keep Luxon for the published 0.13.0 package.
+- **Time zones:** Ingestion and ICS export now use native Intl. Valid times near transitions no longer depend on the current season. Historical offsets preserve seconds, and gaps and repeated times are rejected. The public date and time objects are unchanged. No Temporal polyfill is needed.
+
 ## 0.13.0
 
 Published on npm as [`@jpahd/kalendus@0.13.0`](https://www.npmjs.com/package/@jpahd/kalendus/v/0.13.0). The [v0.13.0 source tag](https://github.com/pders01/kalendus/tree/v0.13.0) identifies the tested release commit. The optional server and Expo bridge remain source integrations.

@@ -126,7 +126,7 @@ run. Screenshots are for review, not pixel baselines or device certification.
 
 `TEST_BROWSERS=chromium,firefox,webkit` selects engines only for the first four rows. For E2E, use Playwright's `--browser` flag (for example, `bun run test:e2e -- --browser=webkit`). Storybook's Vitest project explicitly configures Chromium. The nonbrowser root Mocha suite runs on Node 22 and 24 in CI; the server unit and installed-package checks run on Node 24. Playwright WebKit is not shipping Safari.
 
-By default, the packed calendar check validates Bundler and NodeNext declaration consumers with `skipLibCheck: false`, plus runtime behavior using the **locked** peers (Lit 3.3.2 and Luxon 3.7.2). After `bun run build:all`, run `bun run test:package --minimum-peers` to install the tarball with the **declared minimum** peers (Lit 3.0.0 and Luxon 3.4.4) in a fresh consumer and repeat those checks. This tests the direct peer versions; their dependencies still resolve from their own ranges.
+By default, the packed calendar check validates Bundler and NodeNext declaration consumers with `skipLibCheck: false`, plus runtime behavior using the **locked** Lit version (3.3.2). It checks that the tarball declares only Lit as a peer and has no direct runtime dependencies. After `bun run build:all`, run `bun run test:package --minimum-peers` to install the tarball with the **declared minimum** Lit version (3.0.0) in a fresh consumer and repeat those checks. Lit's own dependencies still resolve from their declared ranges.
 
 The packed browser smoke asserts a fixed public `activeDate`, checks that mounting in English requests no locale chunks, then verifies the rendered Arabic catalog after switching. A separate run serves HTTP 503 for the built Arabic chunk and checks the error event, usable English fallback, and Arabic direction. It observes the result of a same-document retry without requiring recovery, then reloads and verifies HTTP 200 and Arabic rendering. The resolver unit test separately shows that the same resolver can recover if its loader rejects once and succeeds on the next call; it does not simulate the browser's module map.
 
@@ -134,7 +134,9 @@ The packed browser smoke asserts a fixed public `activeDate`, checks that mounti
 
 Run `bun run build:all` and then `bun run report:bundle` to see the built files,
 gzip totals, and an approximate source-map breakdown of the eager calendar.
-The main graph follows static imports and re-exports, excluding external peers.
+The main graph follows static imports and re-exports, excluding Lit.
+Luxon still appears in `bun.lock` because Eleventy uses it to build the docs.
+It is not a dependency of the calendar.
 Other ESM files include lazy locale and export chunks and opt-in interactions.
 The standalone IIFE is a separate distribution. Static Lit HTML/CSS bytes are
 already included in the raw totals; source maps can leave template lines
@@ -154,7 +156,7 @@ needed for this optional check, not for using Kalendus.
 
 ## Release checklist
 
-1. Use the exact candidate revision in a fresh checkout. Verify the package version, documented peer ranges, and [release notes](./release-notes.md) against its public contracts. Keep screenshots and design experiments out of the package. Check the README **inside the tarball**: its install command should use the package name without a version and specify compatible peers, not pin the previous release.
+1. Use the exact candidate revision in a fresh checkout. Verify the package version, documented peer ranges, and [release notes](./release-notes.md) against its public contracts. Keep screenshots and design experiments out of the package. Check the README **inside the tarball**: its install command should use the package name without a version and specify the candidate's peers, not the previous release's. For the first Lit-only release, remove the 0.13.0 Luxon requirement from that command and the source-build caveat before packing.
 2. Run the full automated gate from the workspace root:
 
     ```bash

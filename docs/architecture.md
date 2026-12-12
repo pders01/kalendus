@@ -8,7 +8,7 @@ section: Contribute
 
 # Architecture
 
-This describes the implementation in the [0.13.0 source revision](https://github.com/pders01/kalendus/tree/v0.13.0).
+This describes the current source. For the implementation shipped in 0.13.0, see the [tagged source](https://github.com/pders01/kalendus/tree/v0.13.0).
 
 ## Component Structure
 
@@ -65,7 +65,7 @@ src/
 
 ## Key Technologies
 
-- **Lit 3.x**: Modern web components with reactive properties and decorators
+- **Lit 3.x**: The calendar's only runtime peer provides reactive properties, templates and decorators.
 - **TypeScript**: Type-safe development with strict mode
 - **Native dates and Intl**: Gregorian display, civil-date arithmetic, ISO weeks and ICS formatting use native APIs. UTC carries floating date and time fields without applying the host time zone.
 - **Zoned events**: Ingestion and ICS export share a synchronous resolver in `calendarModel.ts`. It caches `Intl.DateTimeFormat` instances, not offsets. It samples offsets a day either side of the requested wall time, then checks each distinct candidate against the zone's rules. Exactly one instant must match: gaps and repeated times are rejected.

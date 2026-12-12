@@ -55,10 +55,12 @@ From the checkout root, after the workspace install and server build above, writ
 In the consuming project, set `ARTIFACTS` to that absolute directory and run:
 
 ```sh
-bun add "$ARTIFACTS/kalendus.tgz" "$ARTIFACTS/kalendus-server.tgz" 'lit@^3.0.0' 'luxon@^3.4.4'
+bun add "$ARTIFACTS/kalendus.tgz" "$ARTIFACTS/kalendus-server.tgz" 'lit@^3.0.0'
 ```
 
-The root ESM package uses Lit and Luxon peers. The server's public subpaths `@jpahd/kalendus-server/client` and `@jpahd/kalendus-server/lit` are for browsers; the root server and `/migrate` imports are for Node, not your browser bundle. A Node-only host installing the server tarball alone does not need the calendar package or its peers.
+The calendar built from current source requires only Lit as a peer. If you built the tarballs from the v0.13.0 tag, also install `luxon@^3.4.4`.
+
+The server's public subpaths `@jpahd/kalendus-server/client` and `@jpahd/kalendus-server/lit` are for browsers; the root server and `/migrate` imports are for Node, not your browser bundle. A Node-only host installing the server tarball alone does not need the calendar package or its peer.
 
 Embedded/installed usage:
 
