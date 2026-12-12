@@ -52,7 +52,6 @@ src/
 - **Lit 3.x**: Modern web components with reactive properties and decorators
 - **TypeScript**: Type-safe development with strict mode
 - **Luxon**: Robust date/time manipulation and locale-aware formatting
-- **Remeda**: Functional programming utilities (named imports only for tree-shaking)
 - **iCalendar export**: the single-event RFC 5545 serializer loads on demand; browser tests parse its files with `ts-ics`.
 - **@lit/localize** (build-time only): Template extraction and generation via `lit-localize` CLI
 

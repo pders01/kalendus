@@ -36,7 +36,6 @@ export default {
                     'lit/directives/if-defined.js',
                     'lit/directives/keyed.js',
                     'luxon',
-                    'remeda',
                     'ts-ics',
                 ],
             },
