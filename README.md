@@ -8,15 +8,13 @@ Select the preview to play the GIF. See overlapping and multi-day events, five t
 
 ## Installation
 
-Install the published **0.12.0** release:
+Install the latest published calendar and its Lit and Luxon peers:
 
 ```bash
-bun add @jpahd/kalendus@0.12.0 lit luxon
+bun add @jpahd/kalendus 'lit@^3.0.0' 'luxon@^3.4.4'
 ```
 
-See the [0.12.0 release notes](docs/release-notes.md#0120) for the new opt-in timed edits, time-grid scrolling, and upgrade notes. If you’re staying on 0.11.0, use the [0.11.0 documentation](https://github.com/pders01/kalendus/tree/v0.11.0).
-
-The [0.13.0 release notes](docs/release-notes.md#0130) cover the compact layout and bundle improvements in this source revision. The public API and peer requirements are unchanged from 0.12.0.
+For a version-pinned install, see [Library Usage](docs/library-usage.md). Check the [Release Notes](docs/release-notes.md) for changes and upgrade instructions.
 
 ## Quick Usage
 
@@ -136,7 +134,7 @@ For timed Day and Week edits, opt in with [`enableEntryInteractions`](docs/event
 
 ### Month Flow and Owner-Supplied Status
 
-**Sizing in 0.12.0:** a definite embed height bounds all four views. Month uses spare height for more previews, then scrolls the grid or selected-date list inside the view. Without a supplied height, Month grows in page flow; Day, Week, and Year use bounded fallbacks. Day and Week fit the full day where space permits, or scroll at a readable scale (`scroll-time-grid` opts into the scrollable detail scale). Year reduces spacing before it scrolls at readable date sizes. In 0.11.0 Month stays in page flow even with a supplied height, and Day and Week use the detail scale. See [Height and Scrolling](docs/layout-and-positioning.md#height-and-scrolling).
+**Sizing:** a definite embed height bounds all four views. Month uses spare height for more previews, then scrolls the grid or selected-date list inside the view. Without a supplied height, Month grows in page flow; Day, Week, and Year use bounded fallbacks. Day and Week fit the full day where space permits, or scroll at a readable scale (`scroll-time-grid` opts into the scrollable detail scale). Year reduces spacing before it scrolls at readable date sizes. See [Height and Scrolling](docs/layout-and-positioning.md#height-and-scrolling).
 
 Compact Month date selection keeps Month open and shows the selected day's events below the grid. The default wide Month `+N` drills into Day. Use `month-day-behavior="inline"` to keep selection in Month at wide sizes, or `day` for legacy Day drilling with the default `month-presentation="auto"`.
 
@@ -297,7 +295,7 @@ The server is **private-deny by default**: inject a host `authorize` policy for 
 
 ### Expo / React Native (optional)
 
-The [source bridge guide](https://github.com/pders01/kalendus/blob/main/expo-bridge/README.md) covers `bun run build:iife`, self-contained inline document generation, `bun scripts/check-bridge.mjs`, and the separate Expo app typecheck/device gates. The source revision for 0.12.0 uses protocol v2; update the copied wrapper and regenerate the shell together from the same revision. The development shell is not a standalone Metro asset. Browser checks do not establish native-device or screen-reader compatibility.
+The [source bridge guide](https://github.com/pders01/kalendus/blob/main/expo-bridge/README.md) covers `bun run build:iife`, self-contained inline document generation, `bun scripts/check-bridge.mjs`, and the separate Expo app typecheck/device gates. The source revision for 0.13.0 uses protocol v2; update the copied wrapper and regenerate the shell together from the same revision. The development shell is not a standalone Metro asset. Browser checks do not establish native-device or screen-reader compatibility.
 
 ## License
 

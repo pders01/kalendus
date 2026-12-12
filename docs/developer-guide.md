@@ -151,7 +151,7 @@ migration check, not a browser support test or a requirement for using Kalendus.
 
 ## Release checklist
 
-1. Use the exact candidate revision in a fresh checkout. Verify the package version, documented peer ranges, and [release notes](./release-notes.md) against its public contracts. Keep screenshots and design experiments out of the package.
+1. Use the exact candidate revision in a fresh checkout. Verify the package version, documented peer ranges, and [release notes](./release-notes.md) against its public contracts. Keep screenshots and design experiments out of the package. Check the README **inside the tarball**: its install command should use the package name without a version and specify compatible peers, not pin the previous release.
 2. Run the full automated gate from the workspace root:
 
     ```bash
@@ -167,7 +167,7 @@ migration check, not a browser support test or a requirement for using Kalendus.
 3. Review the production Storybook journeys and inspect the package contents. The release script builds ESM and IIFE, checks TypeScript and browser consumers of the packed ESM and installed server migrations, validates catalogs and built documentation links, runs the production dependency audit, and checks all three size budgets. The packed browser check matters: source-based component and Storybook tests do not exercise the minified npm entry point.
 4. On a real phone, select a Month date, read and export an Agenda event, then switch to Week to compare times. Check shipping Safari and enlarged text/RTL, shallow Week, compact Year drill-down, and keyboard focus return. For the opt-in edit path, separately check desktop move/resize and cancellation in Safari and the app's keyboard/touch alternatives. An automated proposal or canceled download is not a verified persistence workflow or native download. Keep screen-reader and Expo/Metro device verification separate from browser emulation.
 
-Tag the exact passing revision and verify the package name, version, and checksum before uploading its tarball. After publishing, check the registry dist-tag and install the exact version in a fresh consumer before updating the public release status. Publishing the root calendar does not publish the server or Expo bridge or deploy the documentation.
+Tag the exact passing revision and verify the package name, version, and checksum before uploading its tarball. After publishing, check the registry dist-tag and install the exact version in a fresh consumer before updating the public release status. Update the pinned install in [Library Usage](./library-usage.md), the site banner, Storybook overview and release notes together. A push to GitHub’s `main` branch deploys the built docs to Pages. Verify the live install example and release links after deployment. Publishing the root calendar does not publish the server or Expo bridge or deploy the documentation.
 
 ## Adding a New Locale
 

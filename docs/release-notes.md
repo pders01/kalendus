@@ -10,6 +10,8 @@ section: Getting Started
 
 ## 0.13.0
 
+Published on npm as [`@jpahd/kalendus@0.13.0`](https://www.npmjs.com/package/@jpahd/kalendus/v/0.13.0). The [v0.13.0 source tag](https://github.com/pders01/kalendus/tree/v0.13.0) identifies the tested release commit. The optional server and Expo bridge remain source integrations.
+
 No application changes are required when upgrading from 0.12.0. The public API and peer ranges are unchanged: Lit `^3.0.0` and Luxon `^3.4.4`. Kalendus does not require native Temporal or a polyfill.
 
 ### Compact layouts
@@ -47,7 +49,7 @@ See [Events Reference](./events.md#entry-change-requests-opt-in) and [Height and
 
 ## 0.11.0
 
-This was the previous root release. Use the [0.11.0 documentation](https://github.com/pders01/kalendus/tree/v0.11.0) when following a recipe for this version. It keeps dates and events readable on small screens and gives consumers explicit contracts for fetching entries, opening details, and exporting events.
+Use the [0.11.0 documentation](https://github.com/pders01/kalendus/tree/v0.11.0) when following a recipe for this version. It keeps dates and events readable on small screens and gives consumers explicit contracts for fetching entries, opening details, and exporting events.
 
 ### What changed
 

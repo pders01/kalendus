@@ -8,7 +8,7 @@ section: Usage
 
 # CSS Custom Properties Reference
 
-These are supported overrides for **0.12.0**, with defaults for the neutral calendar. A custom property found in source or in a theme file is not necessarily used by the current calendar.
+These are supported overrides for **0.13.0**, with defaults for the neutral calendar. A custom property found in source or in a theme file is not necessarily used by the current calendar.
 
 Set overrides on `<lms-calendar>` after any [built-in theme](./theming.md). This example uses system colors for both light and dark schemes:
 
@@ -85,10 +85,10 @@ The inspector does not consume the old `--menu-transform-origin`, `--menu-transf
 
 | Token      | Default | Description                                                         |
 | ---------- | ------- | ------------------------------------------------------------------- |
-| `--height` | `100%`  | Host block size. A definite height bounds all four views in 0.12.0. |
+| `--height` | `100%`  | Host block size. A definite height bounds all four views. |
 | `--width`  | `100%`  | Width of the inner calendar container                               |
 
-See [Height and Scrolling](./layout-and-positioning.md#height-and-scrolling) for sized and unsized layouts and changes since 0.11.0.
+See [Height and Scrolling](./layout-and-positioning.md#height-and-scrolling) for sized and unsized layouts.
 
 ## Entry Design — Core
 
@@ -153,7 +153,7 @@ These tokens style the toolbar's view switcher, not a separate context row.
 | --------------------- | ------- | -------------------------------------------------------------------------------------------------- |
 | `--time-column-width` | `4em`   | Day and Week time gutter. Use `px` or `em` so Week's capacity calculation can also read the value. |
 
-`--minute-height`, `--hour-height`, `--day-total-height`, and `--half-day-height` are measured values written on the Day/Week elements. They are not host-level zoom controls. For a permanent scrollable detail grid in 0.12.0, use [`scrollTimeGrid`](./layout-and-positioning.md#time-grid-sizing) instead.
+`--minute-height`, `--hour-height`, `--day-total-height`, and `--half-day-height` are measured values written on the Day/Week elements. They are not host-level zoom controls. For a permanent scrollable detail grid, use [`scrollTimeGrid`](./layout-and-positioning.md#time-grid-sizing) instead.
 
 ## Deprecated Tokens
 

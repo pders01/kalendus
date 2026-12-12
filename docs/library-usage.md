@@ -10,10 +10,10 @@ section: Usage
 
 `@jpahd/kalendus` provides the `<lms-calendar>` custom element as ESM, with TypeScript declarations and a custom elements manifest. `lit` and `luxon` are peer dependencies. Import the package once to register the element; keep this side-effect import in your bundle.
 
-This guide covers the published **0.12.0** package. Install the calendar and its peers, then run the quick start in a bundled browser entry point:
+This guide covers the published **0.13.0** package. Install the calendar and its peers, then run the quick start in a bundled browser entry point:
 
 ```sh
-bun add @jpahd/kalendus@0.12.0 lit luxon
+bun add @jpahd/kalendus@0.13.0 'lit@^3.0.0' 'luxon@^3.4.4'
 ```
 
 ```ts
@@ -38,7 +38,7 @@ calendar.entries = entries;
 document.body.append(calendar);
 ```
 
-**Sizing in 0.12.0:** a definite height bounds the whole calendar in all four views, including Month. A sized Month scrolls its grid or selected-date list inside the view when needed. Without a supplied height, Month grows in page flow; Day, Week, and Year use bounded fallbacks. Version 0.11.0 keeps Month in page flow even with a height and uses the detail scale in Day and Week. See [Layout & Positioning](./layout-and-positioning.md). The component uses Custom Elements, Shadow DOM, ResizeObserver, and CSS container queries; that does not establish shipping Safari, native-device, or assistive-technology compatibility.
+**Sizing:** a definite height bounds the whole calendar in all four views, including Month. A sized Month scrolls its grid or selected-date list inside the view when needed. Without a supplied height, Month grows in page flow; Day, Week, and Year use bounded fallbacks. See [Layout & Positioning](./layout-and-positioning.md). The component uses Custom Elements, Shadow DOM, ResizeObserver, and CSS container queries; that does not establish shipping Safari, native-device, or assistive-technology compatibility.
 
 ## Data contracts
 
@@ -189,7 +189,7 @@ defaults.
 
 ### Methods and getters
 
-- **`visibleRange`** (read-only; 0.12.0 semantics): after the first render, the last committed `{ start, end }`, half-open `[start, end)`. Includes Month grid spillover and the actual condensed-week columns, clipped to the supported civil era. Day and Month's opt-in Agenda cover one day; Year covers the active year. These are civil dates, normally `YYYY-MM-DD`, not UTC timestamps. The exclusive end alone may be `10000-01-01`; handle it explicitly or compare parsed civil dates, not unqualified string order.
+- **`visibleRange`** (read-only): after the first render, the last committed `{ start, end }`, half-open `[start, end)`. Includes Month grid spillover and the actual condensed-week columns, clipped to the supported civil era. Day and Month's opt-in Agenda cover one day; Year covers the active year. These are civil dates, normally `YYYY-MM-DD`, not UTC timestamps. The exclusive end alone may be `10000-01-01`; handle it explicitly or compare parsed civil dates, not unqualified string order.
 - **`localeReady: Promise<void>`**: waits for the current load/fallback and root render. It settles even on a failed catalog import; it does not assert every translation or descendant layout is complete.
 - **`retryLocale(): Promise<void>`**: reruns catalog resolution after a load failure without toggling the property. A browser-cached module failure may require a page reload.
 - **`openMenu(details)`**: opens the built-in inspector without emitting `entry-activate`. Accepts `{ heading, content, displayTime, time?, date?, anchorRect?, entry?, eventId? }`. Supply the canonical `entry` and stable `eventId` for correct multi-day export. When no `entry` is supplied, a `date` allows the inspector to construct a single-day export record; a display-only call without either cannot export.

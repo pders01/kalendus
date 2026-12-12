@@ -8,7 +8,7 @@ section: Usage
 
 # Custom Events Reference
 
-This reference describes the public API in **0.12.0**. See [Release Notes](./release-notes.md#0120) for changes since 0.11.0.
+Use `calendar-state-change` for navigation and fetching, `entry-activate` for opening details, and `export-entry` for downloads. See the [release notes](./release-notes.md) for version-specific changes.
 
 Listen on the `<lms-calendar>` host. The events below bubble and are composed, so they cross shadow boundaries. Use **committed state** for synchronization and **cancelable requests** to replace defaults; legacy action notifications remain for compatibility and analytics.
 
@@ -87,7 +87,7 @@ Call `preventDefault()` **synchronously**, before awaiting your application work
 
 The default ICS exporter uses the original endpoints: all-day spans have exclusive next-day DATE ends, unzoned times stay floating, and explicit IANA-zoned times export as UTC. Invalid, nonexistent, or ambiguous zoned endpoints are rejected. Zero-duration timed events export `DTSTART` without an equal `DTEND`.
 
-**Export behavior in 0.12.0:** stable application IDs produce stable UIDs. Without an ID, the same source object gets the same generated UID within the same runtime, not across refetches that create new objects or across reloads. If a positive-duration end falls outside the ICS year range (1–9999), the exporter uses `DURATION` instead of `DTEND`. A zoned start that converts outside those years cannot be exported and reports `export-error`. External calendar-client import and native sharing still require separate verification.
+**Export behavior:** stable application IDs produce stable UIDs. Without an ID, the same source object gets the same generated UID within the same runtime, not across refetches that create new objects or across reloads. If a positive-duration end falls outside the ICS year range (1–9999), the exporter uses `DURATION` instead of `DTEND`. A zoned start that converts outside those years cannot be exported and reports `export-error`. External calendar-client import and native sharing still require separate verification.
 
 ### `export-error`
 
@@ -95,7 +95,7 @@ Non-cancelable `{ error, entry, eventId }` notification when generation or downl
 
 ## Entry change requests (opt-in)
 
-Since **0.12.0**, import `enableEntryInteractions` from `@jpahd/kalendus/entry-interactions` to opt in per calendar. The main entry point and standalone IIFE do not enable editing. On desktop, drag the body of an explicit timed card to move it or drag its marked top or bottom edge to resize a real endpoint. Week supports edits across rendered day columns. A valid drop emits one typed, bubbling and composed `entry-change-request`. Escape, a drop outside the grid, an invalid or unchanged schedule, or replacing the source entries during the drag emits nothing.
+Import `enableEntryInteractions` from `@jpahd/kalendus/entry-interactions` to opt in per calendar. The main entry point and standalone IIFE do not enable editing. On desktop, drag the body of an explicit timed card to move it or drag its marked top or bottom edge to resize a real endpoint. Week supports edits across rendered day columns. A valid drop emits one typed, bubbling and composed `entry-change-request`. Escape, a drop outside the grid, an invalid or unchanged schedule, or replacing the source entries during the drag emits nothing.
 
 ```ts
 import '@jpahd/kalendus';

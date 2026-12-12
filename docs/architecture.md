@@ -8,7 +8,7 @@ section: Internals
 
 # Architecture
 
-This describes the implementation in the [0.12.0 source revision](https://github.com/pders01/kalendus/tree/v0.12.0).
+This describes the implementation in the [0.13.0 source revision](https://github.com/pders01/kalendus/tree/v0.13.0).
 
 ## Component Structure
 

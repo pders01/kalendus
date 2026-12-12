@@ -14,9 +14,7 @@ Essential information for getting `<lms-calendar>` to display correctly in your 
 
 ## Height and Scrolling
 
-**Release scope:** This guide describes **0.12.0**. In **0.11.0**, Month grows in page flow even when a height is supplied, and Day/Week use the scrollable detail scale instead of fitting 24 hours. See the [v0.11.0 reference](https://github.com/pders01/kalendus/tree/v0.11.0) for that release.
-
-In 0.12.0, a definite height bounds the **whole calendar**, including its toolbar, in all four views. Give the parent a definite height, stretch the calendar in a sized Grid or flex layout, or set its height directly. The view uses the space below the toolbar; the toolbar can wrap as the embed narrows or text grows.
+A definite height bounds the **whole calendar**, including its toolbar, in all four views. Give the parent a definite height, stretch the calendar in a sized Grid or flex layout, or set its height directly. The view uses the space below the toolbar; the toolbar can wrap as the embed narrows or text grows.
 
 Each view uses the same rule: use spare height when available, reduce optional spacing or detail before shrinking content past its readable minimum, then scroll when it still cannot fit.
 
