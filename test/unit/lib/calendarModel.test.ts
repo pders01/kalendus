@@ -9,8 +9,10 @@ import {
     expandEntries,
     isValidCalendarDate,
     isValidCalendarTime,
+    isValidTimeZone,
     normalizeEntries,
     parseCalendarDate,
+    zonedEndpointMillis,
     type CalendarModelEntryInput,
     type EntryValidationIssue,
 } from '../../../src/lib/calendarModel.js';
@@ -748,6 +750,35 @@ describe('calendarModel', () => {
     });
 
     describe('zone policy', () => {
+        it('accepts host-supported identifiers without coercion or parsing ISO timestamps', () => {
+            for (const zone of ['UTC', 'america/new_york', 'US/Eastern', 'Etc/GMT+5']) {
+                expect(isValidTimeZone(zone), zone).to.equal(true);
+            }
+            for (const invalid of [undefined, null, 0, ['UTC'], 'UTC ', '2026-03-01T10:00Z[UTC]']) {
+                expect(isValidTimeZone(invalid)).to.equal(false);
+            }
+            // Some Intl versions accept numeric offsets. Preserve the host policy.
+            let supportsOffset = false;
+            try {
+                new Intl.DateTimeFormat('en-US', { timeZone: '+05:30' });
+                supportsOffset = true;
+            } catch (error) {
+                expect(error).to.be.instanceOf(RangeError);
+            }
+            expect(isValidTimeZone('+05:30')).to.equal(supportsOffset);
+        });
+
+        it('resolves across month and era boundaries without remapping early years', () => {
+            for (const [civil, clock, zone, iso] of [
+                [date(1, 1, 1), time(0), 'Etc/GMT-1', '0000-12-31T23:00:00Z'],
+                [date(99, 12, 31), time(23), 'Etc/GMT+5', '0100-01-01T04:00:00Z'],
+                [date(1969, 12, 31), time(24), 'UTC', '1970-01-01T00:00:00Z'],
+                [date(9999, 12, 31), time(24), 'Etc/GMT+5', '+010000-01-01T05:00:00Z'],
+            ] as const) {
+                expect(zonedEndpointMillis(civil, clock, zone)).to.equal(Date.parse(iso));
+            }
+        });
+
         it('uses only civil date fields for zoned validation and retains metadata on the caller record', () => {
             const input = {
                 heading: 'Zoned entry with metadata',

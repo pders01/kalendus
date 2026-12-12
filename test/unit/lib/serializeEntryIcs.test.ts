@@ -104,6 +104,7 @@ describe('Time zone policy for ingestion and direct ICS export', () => {
     }
 
     for (const [timeZone, year, month, day, hour, minute] of [
+        ['America/Caracas', 1889, 12, 31, 24, 0], // four-second gap at midnight
         ['Europe/Berlin', 2026, 3, 29, 2, 30], // gap
         ['Europe/Berlin', 2026, 10, 25, 2, 30], // fold
         ['Australia/Lord_Howe', 2026, 10, 4, 2, 15], // half-hour gap
@@ -125,6 +126,33 @@ describe('Time zone policy for ingestion and direct ICS export', () => {
             const floating = { ...input, timeZone: undefined };
             expect(normalizeEntries([floating])).to.have.length(1);
             expect(serializeEntryIcs(floating, false)).to.match(/DTEND:\d{8}T\d{6}\r\n/);
+        });
+    }
+
+    for (const [timeZone, year, month, day, hour, minute, utc] of [
+        ['America/Scoresbysund', 2021, 10, 30, 23, 59, '20211030T235900Z'],
+        ['America/Cambridge_Bay', 2000, 4, 2, 1, 59, '20000402T075900Z'],
+        ['America/Caracas', 1890, 1, 1, 0, 1, '18900101T042840Z'],
+    ] as const) {
+        it(`resolves a valid ${timeZone} point near a transition regardless of today's offset`, () => {
+            const civil = { year, month, day };
+            const clock = { hour, minute };
+            const input = {
+                ...appointment,
+                timeZone,
+                date: { start: civil, end: civil },
+                time: { start: clock, end: clock },
+            };
+            const now = Date.now;
+            try {
+                for (const currentMonth of [0, 6]) {
+                    Date.now = () => Date.UTC(2026, currentMonth, 15);
+                    expect(normalizeEntries([input])).to.have.length(1);
+                    expect(serializeEntryIcs(input, false)).to.include(`DTSTART:${utc}\r\n`);
+                }
+            } finally {
+                Date.now = now;
+            }
         });
     }
 

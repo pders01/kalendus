@@ -1,5 +1,3 @@
-import { DateTime, IANAZone } from 'luxon';
-
 import { civilDate, civilDateFields } from './civilDate.js';
 
 /** Civil dates are Gregorian values, never instants in the ambient time zone. */
@@ -195,8 +193,62 @@ function copyTime(time: ModelTime): ModelTime {
     return { hour: time.hour, minute: time.minute };
 }
 
+// Cache formatters, not offsets: a zone's offset depends on the event instant.
+// Bound the cache since input may contain arbitrary aliases and casing.
+const zoneFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function zoneFormatter(timeZone: string): Intl.DateTimeFormat | undefined {
+    const cached = zoneFormatters.get(timeZone);
+    if (cached) return cached;
+    try {
+        // Constructor validation also accepts host-supported aliases missing from
+        // supportedValuesOf('timeZone'). Never fall back to the host's local zone.
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone,
+            calendar: 'gregory',
+            numberingSystem: 'latn',
+            hourCycle: 'h23',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: 'numeric',
+            second: 'numeric',
+        });
+        if (formatter.resolvedOptions().hour12 !== false || !formatter.formatToParts) {
+            return undefined;
+        }
+        if (zoneFormatters.size >= 32) zoneFormatters.delete(zoneFormatters.keys().next().value!);
+        zoneFormatters.set(timeZone, formatter);
+        return formatter;
+    } catch {
+        return undefined;
+    }
+}
+
 export function isValidTimeZone(value: unknown): value is string {
-    return typeof value === 'string' && IANAZone.isValidZone(value);
+    return typeof value === 'string' && zoneFormatter(value) !== undefined;
+}
+
+/** Signed UTC offset at a whole-second instant, including historical offset seconds. */
+function zoneOffsetMillis(formatter: Intl.DateTimeFormat, instant: number): number {
+    let day = NaN;
+    let hour = NaN;
+    let minute = NaN;
+    let second = NaN;
+    for (const part of formatter.formatToParts(instant)) {
+        if (part.type === 'day') day = Number(part.value);
+        if (part.type === 'hour') hour = Number(part.value);
+        if (part.type === 'minute') minute = Number(part.value);
+        if (part.type === 'second') second = Number(part.value);
+    }
+
+    // Offsets are under 24 hours, so local and UTC dates are at most one day
+    // apart. A larger day-of-month jump wraps the month (31 → 1 means +1).
+    // This also works across year 1 without interpreting localized era labels.
+    const utc = new Date(instant);
+    const delta = day - utc.getUTCDate();
+    const dayShift = Math.abs(delta) > 1 ? -Math.sign(delta) : delta;
+    // A 24-hour formatter may render midnight as 24 instead of 00.
+    return dayShift * DAY_MS + utc.setUTCHours(hour % 24, minute, second) - instant;
 }
 
 /** Resolve validated civil fields to epoch milliseconds only for an unambiguous wall time.
@@ -207,20 +259,25 @@ export function zonedEndpointMillis(
     time: ModelTime,
     zone: string,
 ): number | undefined {
-    // Reject gaps (Luxon otherwise shifts them forward) and ambiguous repeated times.
-    const targetDate = time.hour === 24 ? dateFromDay(dayNumber(date) + 1) : date;
-    const hour = time.hour === 24 ? 0 : time.hour;
-    const { year, month, day } = targetDate;
-    const result = DateTime.fromObject({ year, month, day, hour, minute: time.minute }, { zone });
-    return result.isValid &&
-        result.year === year &&
-        result.month === month &&
-        result.day === day &&
-        result.hour === hour &&
-        result.minute === time.minute &&
-        result.getPossibleOffsets().length === 1
-        ? result.toMillis()
-        : undefined;
+    const formatter = zoneFormatter(zone);
+    if (!formatter) return undefined;
+    const wall = civilDate(date.day, date.month, date.year).setUTCHours(time.hour, time.minute);
+
+    // Assume at most one transition in this 48-hour window (see compare-temporal).
+    // Sample both sides, then require exactly one candidate to round-trip.
+    const before = zoneOffsetMillis(formatter, wall - DAY_MS);
+    const after = zoneOffsetMillis(formatter, wall + DAY_MS);
+    if (!Number.isFinite(before) || !Number.isFinite(after)) return undefined;
+    let match: number | undefined;
+    for (const offset of new Set([before, after])) {
+        const candidate = wall - offset;
+        const actual = zoneOffsetMillis(formatter, candidate);
+        if (!Number.isFinite(actual)) return undefined;
+        if (actual !== offset) continue;
+        if (match !== undefined) return undefined; // Fold: both instants match.
+        match = candidate;
+    }
+    return match; // Gap: neither instant matches.
 }
 
 /**
