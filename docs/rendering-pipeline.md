@@ -8,7 +8,7 @@ section: Contribute
 
 # Rendering Pipeline
 
-How calendar entries move from raw data to positioned DOM elements in the [0.13.0 source revision](https://github.com/pders01/kalendus/tree/v0.13.0). The source modules are authoritative for formulas and constants; the helpers below are not package exports. See [Library Usage](./library-usage.md) for public contracts.
+How calendar entries move from raw data to positioned DOM elements in the [0.14.0 source revision](https://github.com/pders01/kalendus/tree/v0.14.0). The source modules are authoritative for formulas and constants; the helpers below are not package exports. See [Library Usage](./library-usage.md) for public contracts.
 
 ## Overview
 

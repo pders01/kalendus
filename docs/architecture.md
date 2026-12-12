@@ -8,7 +8,7 @@ section: Contribute
 
 # Architecture
 
-This describes the current source. For the implementation shipped in 0.13.0, see the [tagged source](https://github.com/pders01/kalendus/tree/v0.13.0).
+This describes the current source. For the implementation shipped in 0.14.0, see the [tagged source](https://github.com/pders01/kalendus/tree/v0.14.0).
 
 ## Component Structure
 

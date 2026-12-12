@@ -10,10 +10,10 @@ section: Get started
 
 `@jpahd/kalendus` provides the `<lms-calendar>` custom element as ESM, with TypeScript declarations and a custom elements manifest. Import the package once to register the element; keep this side-effect import in your bundle.
 
-The published **0.13.0** package requires both `lit` and `luxon`. Builds from current source require only `lit`. To use the published package, install its peers and run the quick start in a bundled browser entry point:
+This guide covers the published **0.14.0** package. Install the calendar and its only runtime peer, `lit`, then run the quick start in a bundled browser entry point:
 
 ```sh
-bun add @jpahd/kalendus@0.13.0 'lit@^3.0.0' 'luxon@^3.4.4'
+bun add @jpahd/kalendus@0.14.0 'lit@^3.0.0'
 ```
 
 ```ts

@@ -10,7 +10,7 @@ section: Help & releases
 
 ## 0.14.0
 
-**Release candidate.** For the currently published package, follow [Library Usage](./library-usage.md).
+Published on npm as [`@jpahd/kalendus@0.14.0`](https://www.npmjs.com/package/@jpahd/kalendus/v/0.14.0). The [v0.14.0 source tag](https://github.com/pders01/kalendus/tree/v0.14.0) identifies the tested release commit. The optional server and Expo bridge remain source integrations.
 
 ### Upgrading from 0.13.0
 

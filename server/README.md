@@ -1,6 +1,6 @@
 # Kalendus API server
 
-Optional Hono/SQLite server and browser/Lit adapters. **`@jpahd/kalendus-server` is not published on npm.** Use the `server/` workspace in this checkout or install a tarball built from it. The synchronized calendar example builds both workspace packages from the same checkout. For the source matching the published 0.13.0 calendar, use the [v0.13.0 tag](https://github.com/pders01/kalendus/tree/v0.13.0).
+Optional Hono/SQLite server and browser/Lit adapters. **`@jpahd/kalendus-server` is not published on npm.** Use the `server/` workspace in this checkout or install a tarball built from it. The synchronized calendar example builds both workspace packages from the same checkout. For the source matching the published 0.14.0 calendar, use the [v0.14.0 tag](https://github.com/pders01/kalendus/tree/v0.14.0).
 
 ## Breaking stabilization defaults
 
@@ -58,7 +58,7 @@ In the consuming project, set `ARTIFACTS` to that absolute directory and run:
 bun add "$ARTIFACTS/kalendus.tgz" "$ARTIFACTS/kalendus-server.tgz" 'lit@^3.0.0'
 ```
 
-The calendar built from current source requires only Lit as a peer. If you built the tarballs from the v0.13.0 tag, also install `luxon@^3.4.4`.
+Lit is the only runtime peer of the calendar.
 
 The server's public subpaths `@jpahd/kalendus-server/client` and `@jpahd/kalendus-server/lit` are for browsers; the root server and `/migrate` imports are for Node, not your browser bundle. A Node-only host installing the server tarball alone does not need the calendar package or its peer.
 

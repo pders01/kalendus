@@ -8,11 +8,11 @@ section: Integrate
 
 # Integration Guide
 
-These recipes use the published **0.13.0** calendar. Follow [Library Usage](./library-usage.md) for the npm install, and use the same version for the calendar and its assets. The optional server and Expo bridge are separate source integrations; see their setup below.
+These recipes use the published **0.14.0** calendar. Follow [Library Usage](./library-usage.md) for the npm install, and use the same version for the calendar and its assets. The optional server and Expo bridge are separate source integrations; see their setup below.
 
 ## Vanilla JS / HTML
 
-For a static page without a bundler or import map, copy `node_modules/@jpahd/kalendus/dist/kalendus.iife.js` from the installed package next to the HTML file. The IIFE is self-contained: it bundles Lit and, in 0.13.0, Luxon. The ESM build needs a bundler or import map to resolve its peer imports. If building from source instead, run `bun install --frozen-lockfile` and `bun run build:iife` from the checkout root.
+For a static page without a bundler or import map, copy `node_modules/@jpahd/kalendus/dist/kalendus.iife.js` from the installed package next to the HTML file. The IIFE is self-contained and bundles Lit. The ESM build needs a bundler or import map to resolve its Lit imports. If building from source instead, run `bun install --frozen-lockfile` and `bun run build:iife` from the checkout root.
 
 ```html
 <!DOCTYPE html>
@@ -193,7 +193,7 @@ If enabling sync, subscribe to **both** `client.onInvalidate()` (event changes o
 
 This starter uses **REST only** with a manual refresh button. First, run the [disposable loopback server demo](./api-server.md#local-demo-and-build) and keep it running. Note its seed calendar ID and seed date. In another terminal, build the two [local tarballs](https://github.com/pders01/kalendus/blob/main/server/README.md#install-the-local-packages-into-another-project) from the same checkout.
 
-In a new app directory **outside the checkout**, initialize the app and install the tarballs built from current source, Lit and Vite. If building from the 0.13.0 tag instead, also install `luxon@^3.4.4`. Set `ARTIFACTS` to the absolute directory printed by the packaging step:
+In a new app directory **outside the checkout**, initialize the app and install the tarballs built from current source, Lit and Vite. Set `ARTIFACTS` to the absolute directory printed by the packaging step:
 
 ```sh
 bun init -y

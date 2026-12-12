@@ -18,7 +18,7 @@ Common issues and solutions when using `<lms-calendar>`.
 
 **Causes & fixes:**
 
-1. **Missing or incompatible peers** — Install `lit` alongside the ESM package. The published 0.13.0 calendar also requires `luxon`; builds from current source do not. See the [versioned install instructions](./library-usage.md#using-kalendus-as-a-library), check module resolution errors in the console, and inspect your dependency tree with `bun pm ls --all`. The self-contained IIFE already bundles the peers.
+1. **Missing or incompatible peer** — Install `lit@^3.0.0` alongside the ESM package. See the [versioned install instructions](./library-usage.md#using-kalendus-as-a-library), check module resolution errors in the console, and inspect your dependency tree with `bun pm ls --all`. The self-contained IIFE already bundles Lit.
 
 2. **Module not imported** — Import `@jpahd/kalendus` in the browser entry point and check `customElements.get('lms-calendar')` after it runs. If the element is still undefined, check that the import wasn't removed or blocked before changing calendar data.
 
