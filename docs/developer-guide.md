@@ -143,13 +143,14 @@ not sums of per-source estimates. `bun run checksize` remains the release gate.
 
 ## Compare time-zone behavior with Temporal
 
-The calendar uses Luxon at runtime. This probe is optional and does not change the supported runtime versions.
-
 With Bun 1.4+ run `bun scripts/compare-temporal.mjs` to compare the calendar's
-wall-time resolution against native Temporal at 15-minute intervals on selected
-transition and boundary dates. The script compares both rejection and exact
-epoch milliseconds, including the exclusive 24:00 end. It is an optional
-migration check, not a browser support test or a requirement for using Kalendus.
+Intl resolver with native Temporal using strict disambiguation. The probe checks
+exact instants and rejections at 15-minute intervals on selected dates, including
+exclusive 24:00 ends. It also checks the minute boundaries of gaps and folds
+through 2050 in every zone listed by the runtime. It fails if an offset reaches
+24 hours or two transitions occur within 48 hours, since the resolver assumes
+neither happens. Results reflect the host's time-zone data. Temporal is only
+needed for this optional check, not for using Kalendus.
 
 ## Release checklist
 

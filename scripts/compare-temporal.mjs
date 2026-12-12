@@ -47,22 +47,66 @@ function temporalMillis(date, time, timeZone) {
 let checked = 0;
 let rejected = 0;
 let mismatches = 0;
+
+function compare(date, time, zone) {
+    const native = temporalMillis(date, time, zone);
+    const model = zonedEndpointMillis(date, time, zone);
+    checked++;
+    if (native === undefined) rejected++;
+    if (model !== native) {
+        if (mismatches < 10) console.error({ iso: date.toString(), time, zone, model, native });
+        mismatches++;
+    }
+}
+
 for (const iso of dates) {
     const plain = Temporal.PlainDate.from(iso);
-    const { year, month, day } = plain;
     for (const zone of zones) {
         for (let minute = 0; minute <= 1440; minute += 15) {
-            const time = { hour: Math.floor(minute / 60), minute: minute % 60 };
-            const native = temporalMillis(plain, time, zone);
-            const model = zonedEndpointMillis({ year, month, day }, time, zone);
-            checked++;
-            if (native === undefined) rejected++;
-            if (model !== native) {
-                if (mismatches < 10) console.error({ iso, time, zone, model, native });
-                mismatches++;
-            }
+            compare(plain, { hour: Math.floor(minute / 60), minute: minute % 60 }, zone);
         }
     }
 }
-console.log({ checked, rejected, mismatches });
+
+// Exercise the assumptions behind the resolver's ±1 day offset samples against
+// this runtime's actual rules, not a second copy of the time-zone database.
+const day = 86_400_000;
+const minute = 60_000;
+const start = Temporal.Instant.from('0001-01-01T00:00Z');
+const supported = Intl.supportedValuesOf('timeZone');
+let transitions = 0;
+
+function offsetMillis(point) {
+    const offset = point.offsetNanoseconds / 1e6;
+    if (Math.abs(offset) >= day) throw new Error(`Unexpected UTC offset: ${point}`);
+    return offset;
+}
+
+for (const zone of supported) {
+    let point = start.toZonedDateTimeISO(zone);
+    let before = offsetMillis(point);
+    let previous = -Infinity;
+    while ((point = point.getTimeZoneTransition('next')) && point.year <= 2050) {
+        const at = point.epochMilliseconds;
+        if (at - previous <= 2 * day) throw new Error(`Transitions within 48 hours: ${point}`);
+        transitions++;
+        const after = offsetMillis(point);
+        // Straddle both walls of the gap or fold at minute precision, even
+        // when a historical transition occurred between two whole minutes.
+        const lower = Math.ceil((at + Math.min(before, after)) / minute) * minute;
+        const upper = Math.ceil((at + Math.max(before, after)) / minute) * minute;
+        for (const wall of new Set([lower - minute, lower, upper - minute, upper])) {
+            const local = Temporal.Instant.fromEpochMilliseconds(wall).toZonedDateTimeISO('UTC');
+            const date = local.toPlainDate();
+            compare(date, { hour: local.hour, minute: local.minute }, zone);
+            if (wall % day === 0) {
+                compare(date.subtract({ days: 1 }), { hour: 24, minute: 0 }, zone);
+            }
+        }
+        previous = at;
+        before = after;
+    }
+}
+
+console.log({ zones: supported.length, transitions, checked, rejected, mismatches });
 if (mismatches) process.exitCode = 1;
