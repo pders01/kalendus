@@ -1,6 +1,6 @@
 import type { SourceMap } from 'magic-string';
 
-export function staticLitCss(): {
+export function staticLitTemplates(): {
     name: string;
     enforce: 'post';
     apply: 'build';
@@ -8,8 +8,8 @@ export function staticLitCss(): {
         this: { parse(code: string): unknown },
         code: string,
         id: string,
-    ): Promise<{
+    ): {
         code: string;
         map: SourceMap;
-    } | null>;
+    } | null;
 };

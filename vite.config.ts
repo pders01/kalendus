@@ -7,14 +7,14 @@ import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
-import { staticLitCss } from './scripts/static-lit-css.mjs';
+import { staticLitTemplates } from './scripts/static-lit-templates.mjs';
 
 const dirname =
     typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
     plugins: [
-        staticLitCss(),
+        staticLitTemplates(),
         viteStaticCopy({
             targets: [{ src: 'src/themes/*', dest: 'themes' }],
         }),

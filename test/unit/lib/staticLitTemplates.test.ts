@@ -1,10 +1,10 @@
 import { expect } from 'chai';
 import { parseAst } from 'rollup/parseAst';
 
-import { staticLitCss } from '../../../scripts/static-lit-css.mjs';
+import { staticLitTemplates } from '../../../scripts/static-lit-templates.mjs';
 
 async function transform(source: string, id = '/project/src/components/Example.ts') {
-    return staticLitCss().transform.call({ parse: parseAst }, source, id);
+    return staticLitTemplates().transform.call({ parse: parseAst }, source, id);
 }
 describe('Build-only static Lit CSS minification', () => {
     it('minifies static CSS with a content-bearing source map', async () => {
@@ -50,5 +50,51 @@ describe('Build-only static Lit CSS minification', () => {
     it('does not process dependencies or story source', async () => {
         for (const id of ['/project/node_modules/example.ts', '/project/src/example.stories.ts'])
             expect(await transform('const styles=css`.x { color: red }`', id)).to.equal(null);
+    });
+});
+
+describe('Build-only Lit HTML indentation', () => {
+    const lit = "import { html } from 'lit';\n";
+    it('compacts only start-tag separators, keeping binding syntax and nested expressions', async () => {
+        const source =
+            lit +
+            [
+                'const view = html`<button',
+                '    @click=${() => fn("🌍 >")}',
+                '    .dataValue=${data}',
+                '    ?disabled=${busy}',
+                '    aria-label="first',
+                '        second ${label}"',
+                '    >  ${ok ? html`<span',
+                '    dir="rtl">${text}</span>` : nothing}  </button>`;',
+            ].join('\n');
+        const result = await transform(source);
+        if (!result) throw new Error('Expected compacted start tags');
+        expect(result.code).to.equal(
+            lit +
+                'const view = html`<button @click=${() => fn("🌍 >")} .dataValue=${data} ?disabled=${busy} aria-label="first\n        second ${label}" >  ${ok ? html`<span dir="rtl">${text}</span>` : nothing}  </button>`;',
+        );
+        expect(JSON.parse(result.map.toString()).sourcesContent).to.deep.equal([source]);
+    });
+
+    it('leaves text, raw text, comments, SVG, escapes and malformed markup alone', async () => {
+        for (const markup of [
+            '<span>${a}</span>\n   <span>${b}</span>',
+            '<pre>\n    a\n    b</pre><textarea><input\n   name="x"></textarea>',
+            '<!-- <button\n   disabled> -->',
+            '<svg><path\n   d="M0 0"></path></svg>',
+            '<p\n   title="\\u0041">text</p>',
+            '<div\n   id="a" id="b"></div>',
+        ])
+            expect(await transform(lit + 'html`' + markup + '`;')).to.equal(null);
+    });
+
+    it('only processes Lit html in production sources', async () => {
+        const template = 'html`<button\n    type="button">text</button>`;';
+        expect(await transform("import { html } from 'other';" + template)).to.equal(null);
+        expect(await transform(lit + template, '/project/src/example.stories.ts')).to.equal(null);
+        expect(
+            await transform(lit + template, '/project/node_modules/example/src/index.ts'),
+        ).to.equal(null);
     });
 });
