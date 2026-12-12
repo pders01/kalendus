@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 
 import {
+    addDisplayDays,
     getWeekStartOffset,
     getWeekDates,
     getFirstDayOffset,
@@ -11,6 +12,35 @@ import {
 } from '../../../src/lib/weekStartHelper.js';
 
 describe('weekStartHelper', () => {
+    describe('addDisplayDays', () => {
+        it('crosses Gregorian boundaries in both directions without mutating the input', () => {
+            for (const [year, month, day, days, endYear, endMonth, endDay] of [
+                [4, 2, 28, 1, 4, 2, 29],
+                [99, 12, 31, 1, 100, 1, 1],
+                [1900, 2, 28, 1, 1900, 3, 1],
+                [2000, 2, 23, 7, 2000, 3, 1],
+                [2011, 12, 29, 1, 2011, 12, 30],
+                [2024, 3, 1, 41, 2024, 4, 11],
+            ]) {
+                const start = Object.freeze({ year, month, day });
+                const end = { year: endYear, month: endMonth, day: endDay };
+                expect(addDisplayDays(start, days)).to.deep.equal(end);
+                expect(addDisplayDays(end, -days)).to.deep.equal(start);
+            }
+        });
+
+        it('can step back from display padding without making it an active date', () => {
+            for (const [edge, days, padding] of [
+                [{ year: 1, month: 1, day: 1 }, -1, { year: 0, month: 12, day: 31 }],
+                [{ year: 9999, month: 12, day: 31 }, 1, { year: 10000, month: 1, day: 1 }],
+            ] as const) {
+                expect(addDisplayDays(edge, days)).to.deep.equal(padding);
+                expect(addDisplayDays(padding, -days)).to.deep.equal(edge);
+                expect(() => getWeekDates(padding, 1)).to.throw(RangeError);
+            }
+        });
+    });
+
     describe('civil and runtime invariants', () => {
         it('retains every date of an ambient-zone skipped week and month', () => {
             const previous = process.env.TZ;

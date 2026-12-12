@@ -5,15 +5,14 @@
  *
  * Civil calculations use UTC as an arithmetic carrier, never the ambient time zone.
  */
-import { DateTime } from 'luxon';
-
 import { isValidCalendarDate } from './calendarModel.js';
-import { getCivilWeekday } from './civilDate.js';
+import { civilDate, getCivilWeekday } from './civilDate.js';
 
-/** Display padding may cross the input domain by a few days; it is never event data. */
+/** Shift by whole days. Display padding may cross the input domain in either direction. */
 export function addDisplayDays(date: CalendarDate, days: number): CalendarDate {
-    const next = DateTime.utc(date.year, date.month, date.day).plus({ days });
-    return { year: next.year, month: next.month, day: next.day };
+    const next = civilDate(date.day, date.month, date.year);
+    next.setUTCDate(next.getUTCDate() + days);
+    return { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() };
 }
 
 /**
