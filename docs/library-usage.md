@@ -120,6 +120,8 @@ Canonical original records are retained separately from display slices, so activ
 | `dir`             | `dir`               | `'ltr' \| 'rtl' \| 'auto'`             | `'auto'`                   | Getter retains requested mode; host attribute exposes resolved direction.                                                                 |
 | `scrollTimeGrid`  | `scroll-time-grid`  | `boolean`                              | `false`                    | Keep the Day/Week detail scale instead of fitting all 24 hours.                                                                          |
 
+Attributes are inputs, not a live copy of property values. For example, assigning `calendar.firstDayOfWeek` does not update the `first-day-of-week` attribute. Read properties or the [committed snapshot](#committed-state-and-requests) for current navigation. The `dir` attribute is special: it exposes the resolved direction. For boolean attributes such as `scroll-time-grid` and `loading`, remove the attribute to turn the option off; the string `"false"` still counts as present.
+
 The `entries` attribute accepts a JSON array for literal markup. Prefer JavaScript properties for application data and updates. Assign new arrays and changed records instead of mutating them in place.
 
 ### Responsive flow and owner status
@@ -229,7 +231,7 @@ calendar.addEventListener('export-entry', (event) => {
 
 Both requests are cancelable and carry `{ entry, eventId? }`, using the original record for rendered entries. Ordinary cards and lists emit `open-menu`, then `entry-activate` if not canceled, before opening the inspector. Accordion Agenda uses activation for inline disclosure and dispatches export from its download button. Cancel synchronously with **`preventDefault()`**, not `stopPropagation()`. `export-error` reports generation or download setup failures. Legacy `switchdate`, `switchview`, `jumptoday`, `expand`, `peek-navigate`, `open-menu`, and `menu-close` remain available. See [Events Reference](./events.md) for payloads, diagnostics, and locale events.
 
-The opt-in [entry interactions module](./events.md#entry-change-requests-opt-in) adds move and resize proposals for explicit timed entries. Pointer gestures apply to Day/Week cards; app-owned controls can propose a change without dragging. Import the subpath separately; it never writes to `entries`. This module was introduced in 0.12.0.
+The opt-in [entry interactions module](./events.md#entry-change-requests-opt-in) adds move and resize proposals for explicit timed entries. Pointer gestures apply to Day/Week cards; app-owned controls can propose a change without dragging. Import the subpath separately; it never writes to `entries`.
 
 ## Entry layout and year controls
 

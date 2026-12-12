@@ -132,6 +132,8 @@ export class HostCalendar extends LitElement {
         `;
     }
 }
+
+customElements.define('host-calendar', HostCalendar);
 ```
 
 ## Theming & CSS Tokens
@@ -159,19 +161,7 @@ lms-calendar.theme-ocean {
 
 ## Analytics Hooks
 
-Listen on the element for user actions:
-
-| Event           | Detail payload                                                          | When it fires                                        |
-| --------------- | ----------------------------------------------------------------------- | ---------------------------------------------------- |
-| `switchview`    | <code>{ view: 'day' &#124; 'week' &#124; 'month' &#124; 'year' }</code> | Header view buttons                                  |
-| `switchdate`    | <code>{ direction: 'next' &#124; 'previous' }</code>                    | Header navigation                                    |
-| `peek-navigate` | <code>{ date, direction: 'next' &#124; 'previous' }</code>              | Condensed week peek arrows                           |
-| `expand`        | `{ date, drillTarget }`                                                 | Month/Week/Year day clicks                           |
-| `open-menu`     | `{ heading, content, time, date, anchorRect }`                          | Entry selection                                      |
-| `locale-ready`  | `{ locale, catalogLocale, fallback }`                                   | Current locale load/fallback and root render settled |
-| `menu-close`    | _none_                                                                  | Menu dismiss                                         |
-
-> **Note:** The `expand` event's `drillTarget` is only present when fired from the year view. See the [Events Reference](./events.md) for full payload details.
+Listen on the calendar for user actions such as `switchview`, `switchdate`, `jumptoday`, and `peek-navigate`. For `expand`, Month and Week send `{ date }`; only Year adds `drillTarget`. A Month date selection can stay in Month. Use [committed state](./events.md#calendar-state-change) to track the resulting view, and see [action notifications](./events.md#legacy-action-notifications) for all payloads.
 
 Illustrative listener (replace `analytics` with your application’s analytics client):
 
@@ -313,13 +303,16 @@ The adapter consumes public committed state, converts the exclusive end to an in
 
 ## Common Recipes
 
-### 1. Toggle condensed weeks on phones
+<span id="1-toggle-condensed-weeks-on-phones"></span>
+
+### 1. Show fewer days in narrow embeds
+
+Set a maximum of two columns below `640px` of **calendar** width, even in a sidebar on a wide screen. Week can show fewer columns if needed for readability.
 
 ```css
-@media (max-width: 768px) {
-    lms-calendar {
-        --week-mobile-day-count: 3;
-    }
+lms-calendar {
+    --week-mobile-breakpoint: 640px;
+    --week-mobile-day-count: 2;
 }
 ```
 
@@ -357,12 +350,13 @@ calendar.openMenu({
 
 ### 4. Integrate with routing
 
-Replace `router` with your application’s router.
+Listen for committed navigation, not just `expand` clicks. Install the listener before mounting to receive the initial state. Replace `router` with your router and skip writes when the route already matches, including after a resize that only changes the Week range.
 
 ```js
-calendar.addEventListener('expand', (event) => {
-    const { date } = event.detail;
-    router.push(`/schedule/${date.year}/${date.month}/${date.day}`);
+calendar.addEventListener('calendar-state-change', ({ detail }) => {
+    const { year, month, day } = detail.activeDate;
+    const path = `/schedule/${detail.viewMode}/${year}/${month}/${day}`;
+    if (location.pathname !== path) router.replace(path);
 });
 ```
 

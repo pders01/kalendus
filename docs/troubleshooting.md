@@ -87,7 +87,7 @@ lms-calendar {
 
 6. **Unexpected all-day promotion** — Prefer explicit `kind: 'timed'` for continuous timed spans (requires `time`) or `kind: 'all-day'` for inclusive civil dates. Omitting `kind` preserves legacy multi-day/full-day/continuation promotion. See [data contracts](./library-usage.md#data-contracts).
 
-7. **Unexpected response shape** — Check the response status and ensure you pass an array of calendar entries, not an error body or an object envelope. Non-array input is treated as empty, not as a set of invalid records. Render fetch failures separately from a successful empty result.
+7. **Unexpected response shape** — Check the response status and ensure you pass an array of calendar entries, not an error body or an object envelope. Non-array input clears the display and reports one [collection issue](./events.md#entries-invalid) at index `-1`, except for a `null` reset. Render fetch failures separately from a successful empty result.
 
 ---
 

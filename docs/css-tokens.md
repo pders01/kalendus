@@ -10,7 +10,7 @@ section: Reference
 
 These are supported overrides for **0.13.0**, with defaults for the neutral calendar. A custom property found in source or in a theme file is not necessarily used by the current calendar.
 
-Set overrides on `<lms-calendar>` after any [built-in theme](./theming.md). This example uses system colors for both light and dark schemes:
+Set overrides on `<lms-calendar>` after any [built-in theme](./theming.md). Custom properties inherit into the shadow tree, but defaults declared on the host can override values inherited from an ancestor. This example uses system colors for both light and dark schemes:
 
 ```css
 lms-calendar {
@@ -30,7 +30,12 @@ lms-calendar {
 
 ## Breakpoints
 
-The calendar uses its own measured width, not the window width. Automatic Month presentation switches below the greater of `768px` and `48` times the host font size. The toolbar uses its own container queries at `20em`, `22em` (view buttons), `40em`, and `64em`. Entry text has separate width bands (see [Responsive Scaling](#entry-design--responsive-scaling)). Only Week's condensed threshold is an adjustable breakpoint; see [Week View — Condensed Mode](#week-view--condensed-mode).
+The calendar responds to its own available space, not the browser window.
+
+- **Toolbar:** container queries at `20em`, `40em`, and `64em` rearrange controls.
+- **Month:** automatic presentation switches to compact below the greater of `768px` and 48 times the host font size.
+- **Agenda:** rows place time and title side by side when their container is at least `18em` wide.
+- **Week:** [condensed mode](#week-view--condensed-mode) has an adjustable breakpoint and a separate minimum column width. [Entry text](#entry-design--responsive-scaling) uses its own width bands.
 
 ## Separators
 
@@ -71,7 +76,7 @@ The calendar uses its own measured width, not the window width. Automatic Month 
 | `--transition-speed` | `0s`                                  | Color and background transitions on controls                    |
 | `--hover-bg`         | `transparent`                         | Hover background on controls and list rows                      |
 | `--focus-bg`         | `transparent`                         | Month preview region's focus background                         |
-| `--hover-color`      | Header text color or muted foreground | Hover text for toolbar controls; also used by Week date headers |
+| `--hover-color`      | Toolbar: header text or muted foreground; Week: `--text-color` or `CanvasText` | Hover text for toolbar controls and Week date headers |
 
 ## Float Text Tokens
 
