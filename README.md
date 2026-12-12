@@ -16,6 +16,8 @@ bun add @jpahd/kalendus@0.12.0 lit luxon
 
 See the [0.12.0 release notes](docs/release-notes.md#0120) for the new opt-in timed edits, time-grid scrolling, and upgrade notes. If you’re staying on 0.11.0, use the [0.11.0 documentation](https://github.com/pders01/kalendus/tree/v0.11.0).
 
+The [0.13.0 release notes](docs/release-notes.md#0130) cover the compact layout and bundle improvements in this source revision. The public API and peer requirements are unchanged from 0.12.0.
+
 ## Quick Usage
 
 Import `@jpahd/kalendus` once in your browser entry point to register the element. This example uses a bundler:
@@ -217,7 +219,7 @@ See [Theming Reference](docs/theming.md) for all 5 built-in themes, color format
 
 | Audience               | Document                                                                             | Highlights                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Upgrading              | [Release Notes](docs/release-notes.md)                                               | 0.12.0 changes and upgrade notes                                           |
+| Upgrading              | [Release Notes](docs/release-notes.md)                                               | Changes by version and upgrade notes                                       |
 | Integrators            | [Integration Guide](docs/integration-guide.md)                                       | Framework recipes, theming tokens, analytics hooks                         |
 | Application Developers | [Library Usage](docs/library-usage.md)                                               | API surface, data contracts, DOM events                                    |
 | CSS / Design Systems   | [CSS Token Reference](docs/css-tokens.md)                                            | CSS custom properties by category                                          |

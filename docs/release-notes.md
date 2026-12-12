@@ -8,6 +8,21 @@ section: Getting Started
 
 # Release Notes
 
+## 0.13.0
+
+No application changes are required when upgrading from 0.12.0. The public API and peer ranges are unchanged: Lit `^3.0.0` and Luxon `^3.4.4`. Kalendus does not require native Temporal or a polyfill.
+
+### Compact layouts
+
+- **Toolbar:** on narrow screens, the title and view switcher have separate rows. Date navigation reserves space for the localized Today label without shrinking touch targets.
+- **Year:** smaller side insets let a full week fit in more touch layouts. When it still needs horizontal scrolling, edge shadows indicate where more dates are available. Date targets remain at least 44 CSS pixels on touch screens.
+- **Month and Agenda:** compact counts have a contrasting background. Agenda rows can show the time and title side by side in narrower containers, leaving more room for events.
+
+### Bundle and time-zone handling
+
+- The production builds omit unused positioning helpers, reuse color parsing and compact indentation inside Lit opening tags without changing text spacing. See [Investigate bundle size](./developer-guide.md#investigate-bundle-size) to measure a build.
+- Entry validation and single-event ICS export now share the same time-zone checks. Both reject skipped or repeated local times and resolve an end of `24:00` as midnight on the next civil date. Floating times still export without a UTC suffix.
+
 ## 0.12.0
 
 Published on npm as [`@jpahd/kalendus@0.12.0`](https://www.npmjs.com/package/@jpahd/kalendus/v/0.12.0). The [v0.12.0 source tag](https://github.com/pders01/kalendus/tree/v0.12.0) identifies the tested release commit. The optional server and Expo bridge remain source integrations; they were not published as separate packages.
