@@ -83,7 +83,7 @@ export default defineConfig({
             module: true,
         },
         rollupOptions: {
-            external: [/^lit/, /^luxon/],
+            external: [/^lit/],
             output: {
                 preserveModules: false,
                 // Keep locale loading lazy, sharing repeated dictionary keys across

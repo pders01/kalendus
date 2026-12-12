@@ -28,7 +28,6 @@ export default {
                     'lit/directives/class-map.js',
                     'lit/directives/if-defined.js',
                     'lit/directives/keyed.js',
-                    'luxon',
                 ],
             },
         }),

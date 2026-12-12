@@ -503,6 +503,10 @@ try {
             symlinkSync(join(root, 'node_modules', name), target, 'dir');
         }
     }
+    // Test the shipped manifest, not just what the workspace happens to install.
+    const packed = packageJson(installed);
+    assert.deepEqual(packed.dependencies ?? {}, {}, 'Unexpected runtime dependency');
+    assert.deepEqual(packed.peerDependencies, { lit: declaredPeers.lit });
     const versions = peers.map(
         (name) => `${name}@${packageJson(join(dependencies, name)).version}`,
     );

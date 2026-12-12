@@ -33,7 +33,6 @@ export default {
                     'lit/directives/if-defined.js',
                     'lit/directives/repeat.js',
                     'lit/directives/style-map.js',
-                    'luxon',
                 ],
             },
         }),
