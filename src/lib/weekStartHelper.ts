@@ -5,7 +5,7 @@
  *
  * Civil calculations use UTC as an arithmetic carrier, never the ambient time zone.
  */
-import { isValidCalendarDate } from './calendarModel.js';
+import { daysInGregorianMonth, isValidCalendarDate } from './calendarModel.js';
 import { civilDate, civilDateFields, getCivilWeekday } from './civilDate.js';
 
 /** Shift by whole days. Display padding may cross the input domain in either direction. */
@@ -13,6 +13,15 @@ export function addDisplayDays(date: CalendarDate, days: number): CalendarDate {
     const next = civilDate(date.day, date.month, date.year);
     next.setUTCDate(next.getUTCDate() + days);
     return civilDateFields(next);
+}
+
+/** Shift by whole months, clamping the day to the destination month's last day. */
+export function addDisplayMonths(date: CalendarDate, months: number): CalendarDate {
+    // Shift from day 1 so the 31st cannot overflow a shorter month.
+    const first = civilDate(1, date.month, date.year);
+    first.setUTCMonth(first.getUTCMonth() + months);
+    const { year, month } = civilDateFields(first);
+    return { year, month, day: Math.min(date.day, daysInGregorianMonth(year, month)) };
 }
 
 /**

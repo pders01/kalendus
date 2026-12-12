@@ -1,8 +1,12 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 
-import { daysInGregorianMonth, isValidCalendarDate } from './calendarModel.js';
-import { civilDate, civilDateFields } from './civilDate.js';
-import { addDisplayDays, getWeekDates, type FirstDayOfWeek } from './weekStartHelper.js';
+import { isValidCalendarDate } from './calendarModel.js';
+import {
+    addDisplayDays,
+    addDisplayMonths,
+    getWeekDates,
+    type FirstDayOfWeek,
+} from './weekStartHelper.js';
 
 export type ViewMode = 'month' | 'week' | 'day' | 'year';
 
@@ -70,16 +74,10 @@ export class ViewStateController implements ReactiveController {
             return;
         }
         if (this._viewMode === 'month') {
-            // Anchor before shifting so the 31st cannot overflow a shorter month.
-            const first = civilDate(1, current.month, current.year);
-            first.setUTCMonth(first.getUTCMonth() + direction);
-            this.setActiveDate(civilDateFields(first));
-            return;
+            this.setActiveDate(addDisplayMonths({ ...current, day: 1 }, direction));
+        } else {
+            this.setActiveDate(addDisplayMonths(current, direction * 12));
         }
-
-        const year = current.year + direction;
-        const { month, day } = current;
-        this.setActiveDate({ year, month, day: Math.min(day, daysInGregorianMonth(year, month)) });
     }
 
     navigateNext(firstDayOfWeek: FirstDayOfWeek = 1): void {

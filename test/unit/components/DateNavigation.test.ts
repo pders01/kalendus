@@ -1,6 +1,7 @@
 import { expect, fixture, html, nextFrame } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 
+import { keyboardDate } from '../../../src/components/dateNavigation.ts';
 import '../../../src/components/Month.ts';
 import '../../../src/components/Year.ts';
 import '../../../src/components/Entry.ts';
@@ -18,6 +19,47 @@ const settle = async () => {
 };
 const dateButton = (el: Month | Year, key: string) =>
     el.shadowRoot!.querySelector<HTMLButtonElement>(`button[data-date="${key}"]`)!;
+
+describe('keyboardDate', () => {
+    it('uses the configured week boundaries even on Sunday in RTL', () => {
+        const sunday = { year: 2026, month: 3, day: 8 };
+        for (const start of [0, 1, 2, 3, 4, 5, 6] as const) {
+            const first = [8, 2, 3, 4, 5, 6, 7][start];
+            for (const [key, day] of [
+                ['Home', first],
+                ['End', first + 6],
+            ] as const) {
+                const event = new KeyboardEvent('keydown', { key });
+                expect(keyboardDate(event, sunday, start, true)).to.deep.equal({ ...sunday, day });
+            }
+        }
+    });
+
+    it('leaves modified, already handled and out-of-range keys to the browser', () => {
+        for (const init of [
+            { key: 'PageDown', altKey: true },
+            { key: 'Home', metaKey: true },
+            { key: 'PageUp', ctrlKey: true },
+            { key: 'ArrowDown', shiftKey: true },
+            { key: 'End', ctrlKey: true, shiftKey: true },
+            { key: 'Tab' },
+        ]) {
+            expect(keyboardDate(new KeyboardEvent('keydown', init), date, 1, false)).to.be
+                .undefined;
+        }
+        const handled = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true });
+        handled.preventDefault();
+        expect(keyboardDate(handled, date, 1, false)).to.be.undefined;
+
+        for (const [edge, key] of [
+            [{ year: 1, month: 1, day: 1 }, 'Home'],
+            [{ year: 9999, month: 12, day: 31 }, 'End'],
+        ] as const) {
+            expect(keyboardDate(new KeyboardEvent('keydown', { key }), edge, 0, false)).to.be
+                .undefined;
+        }
+    });
+});
 
 for (const tag of ['month', 'year'] as const) {
     describe(`${tag} date keyboard contract`, () => {
@@ -80,6 +122,24 @@ for (const tag of ['month', 'year'] as const) {
             await settle();
             expect(el.shadowRoot!.activeElement).to.equal(dateButton(el, '2026-2-28'));
             expect(expands).to.equal(0);
+        });
+        it('keeps focus on the clamped date across month and year paging', async () => {
+            el.activeDate = { year: 2024, month: 1, day: 31 };
+            await el.updateComplete;
+            await el.focusDate();
+            for (const [press, key] of [
+                ['PageDown', '2024-2-29'],
+                ['Control+Home', '2024-2-1'],
+                ['Control+End', '2024-2-29'],
+                ['Shift+PageDown', '2025-2-28'],
+                ['Shift+PageUp', '2024-2-28'],
+            ]) {
+                await sendKeys({ press });
+                await settle();
+                const target = dateButton(el, key);
+                expect(el.shadowRoot!.activeElement, press).to.equal(target);
+                expect(target.tabIndex, press).to.equal(0);
+            }
         });
         it('reverses horizontal arrows in RTL while preserving chronological vertical movement', async () => {
             el.dir = 'rtl';
