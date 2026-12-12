@@ -13,6 +13,87 @@ const appointment: CalendarEntry = {
     time: { start: { hour: 9, minute: 0 }, end: { hour: 10, minute: 0 } },
 };
 
+describe('ICS civil dates and timestamps', () => {
+    it('pads early years and carries leap-day ends without localizing wire values', () => {
+        const leap = { year: 4, month: 2, day: 29 };
+        const input = {
+            ...appointment,
+            date: { start: leap, end: leap },
+            time: { start: { hour: 0, minute: 5 }, end: { hour: 24, minute: 0 } },
+        };
+        const floating = serializeEntryIcs(input, false);
+        expect(floating).to.match(/DTSTAMP:\d{8}T\d{6}Z\r\n/);
+        expect(floating).to.include('DTSTART:00040229T000500\r\nDTEND:00040301T000000\r\n');
+        expect(serializeEntryIcs(input, true)).to.include(
+            'DTSTART;VALUE=DATE:00040229\r\nDTEND;VALUE=DATE:00040301\r\n',
+        );
+        expect(serializeEntryIcs({ ...input, timeZone: 'UTC' }, false)).to.include(
+            'DTSTART:00040229T000500Z\r\nDTEND:00040301T000000Z\r\n',
+        );
+    });
+
+    it('retains a floating day skipped by the host zone', () => {
+        const skipped = { year: 2011, month: 12, day: 30 };
+        const input = { ...appointment, date: { start: skipped, end: skipped } };
+        const previous = process.env.TZ;
+        process.env.TZ = 'Pacific/Apia';
+        try {
+            expect(serializeEntryIcs(input, false)).to.include(
+                'DTSTART:20111230T090000\r\nDTEND:20111230T100000\r\n',
+            );
+        } finally {
+            if (previous === undefined) delete process.env.TZ;
+            else process.env.TZ = previous;
+        }
+    });
+
+    it('rejects reversed intervals and invalid floating times before they can roll over', () => {
+        const start = { hour: 9, minute: 0 };
+        const invalid = { ...appointment, time: { start, end: { hour: 24, minute: 1 } } };
+        expect(() => serializeEntryIcs(invalid, false)).to.throw('Invalid event time');
+        const reversed = { ...appointment, time: { start, end: { hour: 8, minute: 59 } } };
+        expect(() => serializeEntryIcs(reversed, false)).to.throw('Event end precedes start');
+        const dates = { start: date, end: { ...date, day: 14 } };
+        expect(() => serializeEntryIcs({ ...appointment, date: dates }, true)).to.throw(
+            'Invalid event date interval',
+        );
+    });
+
+    it('uses exact positive durations when the end crosses year 9999', () => {
+        const end = { year: 9999, month: 12, day: 31 };
+        for (const [day, hour, minute, duration] of [
+            [31, 23, 59, 'PT1M'],
+            [31, 20, 0, 'PT4H'],
+            [31, 0, 0, 'P1D'],
+            [29, 21, 55, 'P2DT2H5M'],
+        ] as const) {
+            const result = serializeEntryIcs(
+                {
+                    ...appointment,
+                    date: { start: { ...end, day }, end },
+                    time: { start: { hour, minute }, end: { hour: 24, minute: 0 } },
+                },
+                false,
+            );
+            expect(result).to.include(`DURATION:${duration}\r\n`);
+            expect(result).not.to.include('DTEND');
+        }
+        const span = { ...appointment, date: { start: { year: 1, month: 1, day: 1 }, end } };
+        expect(serializeEntryIcs(span, true)).to.include('DURATION:P3652059D\r\n');
+    });
+
+    it('rejects a UTC start before year 1 even when its local date is valid', () => {
+        const first = { year: 1, month: 1, day: 1 };
+        const input = {
+            ...appointment,
+            timeZone: 'Etc/GMT-1',
+            date: { start: first, end: first },
+            time: { start: { hour: 0, minute: 0 }, end: { hour: 1, minute: 0 } },
+        };
+        expect(() => serializeEntryIcs(input, false)).to.throw(RangeError, 'ICS DTSTART');
+    });
+});
+
 describe('Time zone policy for ingestion and direct ICS export', () => {
     for (const timeZone of ['local', 'UTC+1', '']) {
         it(`rejects the non-IANA zone ${JSON.stringify(timeZone)} on an ordinary day`, () => {

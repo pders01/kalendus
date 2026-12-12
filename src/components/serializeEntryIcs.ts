@@ -1,5 +1,3 @@
-import { DateTime } from 'luxon';
-
 import {
     isSyntheticEntryId,
     isValidCalendarDate,
@@ -7,6 +5,7 @@ import {
     isValidTimeZone,
     zonedEndpointMillis,
 } from '../lib/calendarModel.js';
+import { civilDate } from '../lib/civilDate.js';
 import type { CalendarEntry } from '../lms-calendar.js';
 
 const CRLF = '\r\n';
@@ -49,13 +48,34 @@ function foldLine(line: string): string {
     return result;
 }
 
-const utcStamp = "yyyyMMdd'T'HHmmss'Z'";
-const icsFormat = (value: DateTime, pattern: string) =>
-    value.toFormat(pattern, {
-        locale: 'en-US',
-        numberingSystem: 'latn',
-        outputCalendar: 'gregory',
-    });
+/** RFC 5545 basic format uses Gregorian ASCII digits and whole seconds. */
+function icsValue(date: Date, dateOnly = false): string {
+    return date
+        .toISOString()
+        .slice(0, dateOnly ? 10 : 19)
+        .replace(/[-:]/g, '');
+}
+
+function hasFourDigitYear(date: Date): boolean {
+    const year = date.getUTCFullYear();
+    return year >= 1 && year <= 9999;
+}
+
+/** Positive intervals only. UTC midnights keep DATE durations in whole days.
+ * Historical zone offsets can contribute seconds even for minute-aligned inputs.
+ */
+function icsDuration(start: Date, end: Date): string {
+    const total = (end.getTime() - start.getTime()) / 1000;
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor(total / 3600) % 24;
+    const minutes = Math.floor(total / 60) % 60;
+    const seconds = total % 60;
+    const time =
+        (hours ? `${hours}H` : '') +
+        (minutes ? `${minutes}M` : '') +
+        (seconds ? `${seconds}S` : '');
+    return `P${days ? `${days}D` : ''}${time ? `T${time}` : ''}`;
+}
 
 /** Serialize one VEVENT. Floating endpoints have no UTC suffix; zoned ones use UTC.
  * Like ingestion, reject nonexistent and ambiguous local wall times.
@@ -72,47 +92,42 @@ export function serializeEntryIcs(
     } = entry;
     if (!isValidCalendarDate(startDate) || !isValidCalendarDate(endDate))
         throw new Error('Invalid event date interval');
-    const civilStart = DateTime.utc(startDate.year, startDate.month, startDate.day);
-    const civilEnd = DateTime.utc(endDate.year, endDate.month, endDate.day);
-    if (civilEnd < civilStart) throw new Error('Invalid event date interval');
-    let start = civilStart;
-    let end = civilEnd.plus({ days: 1 });
-    if (!allDay) {
+    const start = civilDate(startDate.day, startDate.month, startDate.year);
+    const end = civilDate(endDate.day, endDate.month, endDate.year);
+    if (end < start) throw new Error('Invalid event date interval');
+    if (allDay) {
+        end.setUTCDate(end.getUTCDate() + 1);
+    } else {
         if (timeZone !== undefined && !isValidTimeZone(timeZone))
             throw new Error('Invalid IANA time zone');
         if (!entry.time) throw new Error('Timed events require a time interval');
         if (!isValidCalendarTime(entry.time.start) || !isValidCalendarTime(entry.time.end, true))
             throw new Error('Invalid event time');
-        // UTC is only a neutral arithmetic frame for floating values; they get no Z suffix.
-        const zone = timeZone ?? 'UTC';
-        const startMillis = zonedEndpointMillis(startDate, entry.time.start, zone);
-        const endMillis = zonedEndpointMillis(endDate, entry.time.end, zone);
-        if (startMillis === undefined || endMillis === undefined)
-            throw new Error('Invalid, nonexistent or ambiguous event time or time zone');
-        if (endMillis < startMillis) throw new Error('Event end precedes start');
-        start = DateTime.fromMillis(startMillis, { zone: 'UTC' });
-        end = DateTime.fromMillis(endMillis, { zone: 'UTC' });
+        if (timeZone === undefined) {
+            // UTC carries floating fields without host-zone shifts, including 24:00 rollover.
+            start.setUTCHours(entry.time.start.hour, entry.time.start.minute);
+            end.setUTCHours(entry.time.end.hour, entry.time.end.minute);
+        } else {
+            const startMillis = zonedEndpointMillis(startDate, entry.time.start, timeZone);
+            const endMillis = zonedEndpointMillis(endDate, entry.time.end, timeZone);
+            if (startMillis === undefined || endMillis === undefined)
+                throw new Error('Invalid, nonexistent or ambiguous event time or time zone');
+            start.setTime(startMillis);
+            end.setTime(endMillis);
+        }
+        if (end < start) throw new Error('Event end precedes start');
     }
-    const format = (value: DateTime) =>
+    const format = (value: Date) =>
         allDay
-            ? `;VALUE=DATE:${icsFormat(value, 'yyyyMMdd')}`
-            : `:${icsFormat(value, timeZone ? utcStamp : "yyyyMMdd'T'HHmmss")}`;
-    const hasFourDigitYear = (value: DateTime) => value.year >= 1 && value.year <= 9999;
+            ? `;VALUE=DATE:${icsValue(value, true)}`
+            : `:${icsValue(value)}${timeZone ? 'Z' : ''}`;
     if (!hasFourDigitYear(start)) throw new RangeError('ICS DTSTART is outside years 1–9999');
     let endProperty: string | undefined;
     // A DTSTART-only timed event has zero duration; equal DTEND is invalid.
-    if (end.toMillis() > start.toMillis()) {
-        if (hasFourDigitYear(end)) {
-            endProperty = `DTEND${format(end)}`;
-        } else {
-            // DATE needs whole days; timed differences are civil for floating values and UTC
-            // for zoned values, measured after disambiguating both endpoints.
-            const duration = end.diff(
-                start,
-                allDay ? 'days' : ['days', 'hours', 'minutes', 'seconds'],
-            );
-            endProperty = `DURATION:${duration.toISO()}`;
-        }
+    if (end > start) {
+        endProperty = hasFourDigitYear(end)
+            ? `DTEND${format(end)}`
+            : `DURATION:${icsDuration(start, end)}`;
     }
     return [
         'BEGIN:VCALENDAR',
@@ -120,7 +135,7 @@ export function serializeEntryIcs(
         'PRODID:-//LMS Calendar//EN',
         'BEGIN:VEVENT',
         `UID:${escapeText(portableUid(entry, eventId, identity))}`,
-        `DTSTAMP:${icsFormat(DateTime.utc(), utcStamp)}`,
+        `DTSTAMP:${icsValue(new Date())}Z`,
         `DTSTART${format(start)}`,
         ...(endProperty ? [endProperty] : []),
         `SUMMARY:${escapeText(entry.heading ?? '')}`,

@@ -67,7 +67,8 @@ src/
 
 - **Lit 3.x**: Modern web components with reactive properties and decorators
 - **TypeScript**: Type-safe development with strict mode
-- **Intl and Luxon**: Gregorian formatting, civil-date arithmetic, ISO weeks and time-zone handling. `calendarModel.ts` resolves zoned endpoints for both ingestion and ICS export.
+- **Native dates and Intl**: Gregorian display, civil-date arithmetic, ISO weeks and ICS formatting use native APIs. UTC carries floating date and time fields without applying the host time zone.
+- **Luxon**: `calendarModel.ts` validates IANA time zones and resolves zoned endpoints for both ingestion and ICS export.
 - **iCalendar export**: the single-event RFC 5545 serializer loads on demand; browser tests parse its files with `ts-ics`.
 - **@lit/localize** (build-time only): Template extraction and generation via `lit-localize` CLI
 
