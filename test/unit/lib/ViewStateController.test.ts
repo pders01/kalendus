@@ -86,6 +86,20 @@ describe('ViewStateController', () => {
             expect(controller.activeDate).to.deep.equal({ day: 1, month: 4, year: 2024 });
         });
 
+        it('resets to the first even when moving back into a shorter month', () => {
+            controller.setActiveDate({ year: 4, month: 3, day: 31 });
+            controller.navigatePrevious();
+            expect(controller.activeDate).to.deep.equal({ year: 4, month: 2, day: 1 });
+        });
+
+        it('crosses the year 99 boundary without remapping early years', () => {
+            controller.setActiveDate({ year: 99, month: 12, day: 31 });
+            controller.navigateNext();
+            expect(controller.activeDate).to.deep.equal({ year: 100, month: 1, day: 1 });
+            controller.navigatePrevious();
+            expect(controller.activeDate).to.deep.equal({ year: 99, month: 12, day: 1 });
+        });
+
         it('should wrap from December to January', () => {
             controller.setActiveDate({ day: 1, month: 12, year: 2024 });
             controller.navigateNext();
@@ -251,12 +265,11 @@ describe('ViewStateController', () => {
             expect(controller.activeDate.year).to.equal(2023); // 2023 is not leap
         });
 
-        it('should preserve Feb 29 when going to another leap year', () => {
-            controller.setActiveDate({ day: 29, month: 2, year: 2024 }); // 2024 is leap
-            // Navigate forward 4 years to 2028 (also leap)
-            controller.navigateNext(); // 2025 → clamps to 28
-            controller.setActiveDate({ day: 29, month: 2, year: 2024 }); // reset
-            // Direct jump: 2024 + 4 not tested here since we go 1 year at a time
+        it('uses the clamped date as the starting point for the next move', () => {
+            controller.setActiveDate({ year: 2000, month: 2, day: 29 });
+            controller.navigateNext();
+            controller.navigatePrevious();
+            expect(controller.activeDate).to.deep.equal({ year: 2000, month: 2, day: 28 });
         });
     });
 
@@ -324,10 +337,37 @@ describe('ViewStateController', () => {
             expect(controller.viewMode).to.equal('month');
         });
 
+        for (const mode of ['month', 'year'] as const) {
+            it(`ignores out-of-range ${mode} moves without scheduling an update`, () => {
+                controller.setViewMode(mode);
+                let updates = 0;
+                host.requestUpdate = () => updates++;
+
+                const first = { year: 1, month: 1, day: 31 };
+                const last = { year: 9999, month: 12, day: 15 };
+                controller.setActiveDate(first);
+                updates = 0;
+                controller.navigatePrevious();
+                expect(controller.activeDate).to.deep.equal(first);
+                expect(updates).to.equal(0);
+
+                controller.setActiveDate(last);
+                updates = 0;
+                controller.navigateNext();
+                expect(controller.activeDate).to.deep.equal(last);
+                expect(updates).to.equal(0);
+            });
+        }
+
         it('preserves a civil date skipped by the ambient time zone', () => {
             const previous = process.env.TZ;
             process.env.TZ = 'Pacific/Apia';
             try {
+                controller.switchToYearView();
+                controller.setActiveDate({ year: 2010, month: 12, day: 30 });
+                controller.navigateNext();
+                expect(controller.activeDate).to.deep.equal({ year: 2011, month: 12, day: 30 });
+
                 controller.switchToDayView();
                 controller.setActiveDate({ year: 2011, month: 12, day: 29 });
                 controller.navigateNext();

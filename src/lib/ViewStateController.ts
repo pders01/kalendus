@@ -1,7 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { DateTime } from 'luxon';
 
-import { isValidCalendarDate } from './calendarModel.js';
+import { daysInGregorianMonth, isValidCalendarDate } from './calendarModel.js';
+import { civilDate, civilDateFields } from './civilDate.js';
 import { addDisplayDays, getWeekDates, type FirstDayOfWeek } from './weekStartHelper.js';
 
 export type ViewMode = 'month' | 'week' | 'day' | 'year';
@@ -69,13 +69,17 @@ export class ViewStateController implements ReactiveController {
             this.setActiveDate(target);
             return;
         }
-        // UTC is only a civil arithmetic carrier: skipped local dates must not vanish.
-        let date = DateTime.utc(current.year, current.month, current.day);
-        date =
-            this._viewMode === 'month'
-                ? date.startOf('month').plus({ months: direction })
-                : date.plus({ years: direction });
-        this.setActiveDate({ year: date.year, month: date.month, day: date.day });
+        if (this._viewMode === 'month') {
+            // Anchor before shifting so the 31st cannot overflow a shorter month.
+            const first = civilDate(1, current.month, current.year);
+            first.setUTCMonth(first.getUTCMonth() + direction);
+            this.setActiveDate(civilDateFields(first));
+            return;
+        }
+
+        const year = current.year + direction;
+        const { month, day } = current;
+        this.setActiveDate({ year, month, day: Math.min(day, daysInGregorianMonth(year, month)) });
     }
 
     navigateNext(firstDayOfWeek: FirstDayOfWeek = 1): void {
