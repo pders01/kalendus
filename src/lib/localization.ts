@@ -2,10 +2,6 @@ import { DateTime } from 'luxon';
 
 import { normalizeLocale } from './messages.js';
 
-// Intl and Luxon accept script tags. Preserve region/script/numbering preferences;
-// catalog fallback does not change the user's date/number formatting locale.
-const resolveLuxonLocale = normalizeLocale;
-
 /** CalendarDate is always Gregorian, even for locales defaulting to another era. */
 export const DISPLAY_CALENDAR = 'gregory' as const;
 
@@ -22,6 +18,18 @@ function localizeDigits(value: string, locale: string): string {
     // Replace only ASCII digits, preserving Intl's ordering, literals and bidi.
     return value.replace(/[0-9]/g, (digit) => digits![Number(digit)]);
 }
+
+function createDateFormatter(canonical: string, options: Intl.DateTimeFormatOptions) {
+    return new Intl.DateTimeFormat(canonical, {
+        ...options,
+        calendar: DISPLAY_CALENDAR,
+        // WebKit may choose Latin digits for an explicit Gregorian date
+        // despite the locale's NumberFormat using native numerals.
+        numberingSystem: new Intl.NumberFormat(canonical).resolvedOptions().numberingSystem,
+        timeZone: 'UTC',
+    });
+}
+
 // Each date shape shares one cache across call sites, keyed by canonical locale.
 function dateFormatter(options: Intl.DateTimeFormatOptions) {
     const cache = new Map<string, Intl.DateTimeFormat>();
@@ -29,14 +37,7 @@ function dateFormatter(options: Intl.DateTimeFormatOptions) {
         const canonical = normalizeLocale(locale);
         let formatter = cache.get(canonical);
         if (!formatter) {
-            formatter = new Intl.DateTimeFormat(canonical, {
-                ...options,
-                calendar: DISPLAY_CALENDAR,
-                // WebKit may choose Latin digits for an explicit Gregorian date
-                // despite the locale's NumberFormat using native numerals.
-                numberingSystem: new Intl.NumberFormat(canonical).resolvedOptions().numberingSystem,
-                timeZone: 'UTC',
-            });
+            formatter = createDateFormatter(canonical, options);
             cache.set(canonical, formatter);
         }
         return formatter;
@@ -84,32 +85,12 @@ export function getISOWeek(
     return Object.freeze({ weekNumber: date.weekNumber, weekYear: date.weekYear });
 }
 
-// ── Cached weekday names (7-element array per locale) ────────────────
-const _weekdayCache = new Map<string, readonly string[]>();
-
-function getWeekdayNames(locale: string): readonly string[] {
-    const key = resolveLuxonLocale(locale);
-    let arr = _weekdayCache.get(key);
-    if (!arr) {
-        arr = Object.freeze(
-            Array.from({ length: 7 }, (_, i) =>
-                DateTime.utc(2024, 1, i + 1)
-                    .setLocale(key)
-                    .reconfigure({ outputCalendar: DISPLAY_CALENDAR })
-                    .toFormat('ccc'),
-            ),
-        );
-        _weekdayCache.set(key, arr);
-    }
-    return arr;
-}
-
 /**
  * Format a DateTime with the given locale
  */
 export function formatDateTime(dateTime: DateTime, format: string, locale = 'en'): string {
     return dateTime
-        .setLocale(resolveLuxonLocale(locale))
+        .setLocale(normalizeLocale(locale))
         .reconfigure({ outputCalendar: DISPLAY_CALENDAR })
         .toFormat(format);
 }
@@ -150,11 +131,19 @@ export function getLocalizedDayMonthParts(
         .map((part) => ({ ...part, value: localizeDigits(part.value, locale) }));
 }
 
-/**
- * Get localized weekday name (abbreviated for calendar headers)
- */
+const _weekdayCache = new Map<string, readonly string[]>();
+
+/** Standalone short weekday, indexed by ISO day (Monday = 1, Sunday = 7). */
 export function getLocalizedWeekdayShort(weekday: number, locale = 'en'): string {
-    return getWeekdayNames(locale)[weekday - 1];
+    const canonical = normalizeLocale(locale);
+    let names = _weekdayCache.get(canonical);
+    if (!names) {
+        // January 1, 2024 was a Monday. Cache the seven labels, not the formatter.
+        const formatter = createDateFormatter(canonical, { weekday: 'short' });
+        names = Array.from({ length: 7 }, (_, i) => formatter.format(Date.UTC(2024, 0, i + 1)));
+        _weekdayCache.set(canonical, names);
+    }
+    return names[weekday - 1];
 }
 
 /**

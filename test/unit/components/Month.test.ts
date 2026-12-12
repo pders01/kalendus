@@ -1,7 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing';
 
-import '../../../src/components/Month.ts';
 import type Month from '../../../src/components/Month.ts';
+import '../../../src/components/Month.ts';
+import { allLocales } from '../../../src/generated/locale-codes.js';
 
 describe('Month Component', () => {
     describe('September 2024 (day 1)', () => {
@@ -14,6 +15,26 @@ describe('Month Component', () => {
                 ></lms-calendar-month>
             `);
             expect(el.isConnected).to.be.true;
+        });
+
+        it('updates Sunday-first column labels as the formatting locale changes', async () => {
+            el.firstDayOfWeek = 0;
+            // September 1–7, 2024 run Sunday through Saturday.
+            for (const locale of allLocales) {
+                el.locale = locale;
+                await el.updateComplete;
+                const formatter = new Intl.DateTimeFormat(locale, {
+                    weekday: 'short',
+                    calendar: 'gregory',
+                    timeZone: 'UTC',
+                });
+                const expected = Array.from({ length: 7 }, (_, i) =>
+                    formatter.format(Date.UTC(2024, 8, i + 1)),
+                );
+                const headers = el.shadowRoot!.querySelectorAll('[role="columnheader"]');
+                const labels = Array.from(headers, (header) => header.textContent);
+                expect(labels, locale).to.deep.equal(expected);
+            }
         });
 
         it('should render month view correctly', () => {

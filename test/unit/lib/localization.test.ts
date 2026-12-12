@@ -1,5 +1,7 @@
 import { expect } from 'chai';
+import { DateTime } from 'luxon';
 
+import { allLocales } from '../../../src/generated/locale-codes.js';
 import {
     getLocalizedMonth,
     getLocalizedWeekdayShort,
@@ -101,29 +103,40 @@ describe('localization', () => {
     });
 
     describe('getLocalizedWeekdayShort', () => {
-        it('should return abbreviated weekday names for English', () => {
-            // Luxon: 1=Monday
-            const mon = getLocalizedWeekdayShort(1, 'en');
-            expect(mon).to.be.a('string').and.not.be.empty;
-            expect(mon.toLowerCase()).to.include('mon');
-        });
+        // Compare on the same ICU version rather than freezing punctuation across engines.
+        for (const locale of [
+            ...allLocales,
+            'de-AT',
+            'zh-Hant-TW',
+            'pt-PT',
+            'ar-SA-u-ca-islamic',
+            'th-u-ca-buddhist',
+            'vi-u-nu-arab',
+        ]) {
+            it(`preserves standalone Monday–Sunday labels for ${locale}`, () => {
+                // June 15, 2026 is a Monday. The previous formatter used Luxon's ccc.
+                for (let day = 1; day <= 7; day++) {
+                    const expected = DateTime.utc(2026, 6, 14 + day)
+                        .setLocale(locale)
+                        .reconfigure({ outputCalendar: 'gregory' })
+                        .toFormat('ccc');
+                    expect(getLocalizedWeekdayShort(day, locale), `ISO weekday ${day}`).to.equal(
+                        expected,
+                    );
+                }
+            });
+        }
 
-        it('should return all 7 weekdays', () => {
-            for (let i = 1; i <= 7; i++) {
-                const name = getLocalizedWeekdayShort(i, 'en');
-                expect(name).to.be.a('string').and.not.be.empty;
+        it('keeps ISO weekdays independent of the host zone and handles malformed tags', () => {
+            const oldTZ = process.env.TZ;
+            try {
+                process.env.TZ = 'America/Los_Angeles';
+                expect(getLocalizedWeekdayShort(1, 'en-US')).to.equal('Mon');
+                expect(getLocalizedWeekdayShort(7, 'not_a_tag')).to.equal('Sun');
+            } finally {
+                if (oldTZ === undefined) delete process.env.TZ;
+                else process.env.TZ = oldTZ;
             }
-        });
-
-        it('should return German weekday names', () => {
-            const mon = getLocalizedWeekdayShort(1, 'de');
-            expect(mon).to.be.a('string').and.not.be.empty;
-        });
-
-        it('should return consistent results on repeated calls (caching)', () => {
-            const first = getLocalizedWeekdayShort(5, 'fr');
-            const second = getLocalizedWeekdayShort(5, 'fr');
-            expect(first).to.equal(second);
         });
     });
 
