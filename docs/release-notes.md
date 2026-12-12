@@ -8,10 +8,22 @@ section: Help & releases
 
 # Release Notes
 
-## Unreleased
+## 0.14.0
 
-- **Lit is the only runtime peer** for builds from current source. After upgrading to a build with this change, you can remove Luxon if nothing else in your app needs it. Keep Luxon for the published 0.13.0 package.
-- **Time zones:** Ingestion and ICS export now use native Intl. Valid times near transitions no longer depend on the current season. Historical offsets preserve seconds, and gaps and repeated times are rejected. The public date and time objects are unchanged. No Temporal polyfill is needed.
+**Release candidate.** For the currently published package, follow [Library Usage](./library-usage.md).
+
+### Upgrading from 0.13.0
+
+Lit `^3.0.0` is now the only runtime peer. The public API, event payloads and plain date and time objects are unchanged. Kalendus does not require native Temporal or a polyfill.
+
+- **Bundled applications:** Upgrade the calendar before removing Luxon. If you added `luxon` or `@types/luxon` solely for Kalendus, you can then remove them. Keep them if other code still needs them.
+- **Static pages and WebViews:** Replace the standalone `kalendus.iife.js` with the new build. It still includes Lit and is about 23% smaller after gzip compression than the 0.13.0 build.
+
+### Dates and time zones
+
+- Gregorian calendar arithmetic, ISO week numbers, localized labels and ICS serialization now use native JavaScript APIs.
+- Event validation and ICS export use the same Intl time-zone rules. Valid times near transitions no longer depend on the current season. Historical offsets retain seconds, so even a gap shorter than a minute can invalidate an endpoint.
+- Skipped and repeated local times are rejected rather than silently shifted. An end of `24:00` still means midnight on the next civil date. Floating times remain independent of the host time zone.
 
 ## 0.13.0
 

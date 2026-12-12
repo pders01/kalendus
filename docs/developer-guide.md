@@ -156,7 +156,7 @@ needed for this optional check, not for using Kalendus.
 
 ## Release checklist
 
-1. Use the exact candidate revision in a fresh checkout. Verify the package version, documented peer ranges, and [release notes](./release-notes.md) against its public contracts. Keep screenshots and design experiments out of the package. Check the README **inside the tarball**: its install command should use the package name without a version and specify the candidate's peers, not the previous release's. For the first Lit-only release, remove the 0.13.0 Luxon requirement from that command and the source-build caveat before packing.
+1. Use the exact candidate revision in a fresh checkout. Verify the package version, documented peer ranges, and [release notes](./release-notes.md) against its public contracts. Keep screenshots and design experiments out of the package. Check the README **inside the tarball**: its install command should use the package name without a version and specify the candidate's peers, not the previous release's.
 2. Run the full automated gate from the workspace root:
 
     ```bash

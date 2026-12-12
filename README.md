@@ -10,13 +10,11 @@ Select the preview to play the GIF. See overlapping and multi-day events, five t
 
 ## Installation
 
-Install the latest published calendar (0.13.0) and its Lit and Luxon peers:
+Starting with 0.14.0, Lit is the only runtime peer:
 
 ```bash
-bun add @jpahd/kalendus 'lit@^3.0.0' 'luxon@^3.4.4'
+bun add @jpahd/kalendus 'lit@^3.0.0'
 ```
-
-Building from the current source instead? Lit is the only runtime peer.
 
 For a version-pinned install, see [Library Usage](docs/library-usage.md). Check the [Release Notes](docs/release-notes.md) for changes and upgrade instructions.
 
@@ -289,7 +287,7 @@ The server is **private-deny by default**: inject a host `authorize` policy for 
 
 ### Expo / React Native (optional)
 
-The [source bridge guide](https://github.com/pders01/kalendus/blob/main/expo-bridge/README.md) covers `bun run build:iife`, self-contained inline document generation, `bun scripts/check-bridge.mjs`, and the separate Expo app typecheck/device gates. The source revision for 0.13.0 uses protocol v2; update the copied wrapper and regenerate the shell together from the same revision. The development shell is not a standalone Metro asset. Browser checks do not establish native-device or screen-reader compatibility.
+The [source bridge guide](https://github.com/pders01/kalendus/blob/main/expo-bridge/README.md) covers `bun run build:iife`, self-contained inline document generation, `bun scripts/check-bridge.mjs`, and the separate Expo app typecheck/device gates. The bridge uses protocol v2. Update the copied wrapper and regenerate the shell together from the same revision. The development shell is not a standalone Metro asset. Browser checks do not establish native-device or screen-reader compatibility.
 
 ## License
 
