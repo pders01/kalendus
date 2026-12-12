@@ -50,7 +50,7 @@ customElements.define('server-adapter-contract-host', AdapterHost);
 async function settle(host: AdapterHost) {
     await host.updateComplete;
     await host.calendar.updateComplete;
-    // Frames let the calendar observe layout and commit its responsive range.
+    // Allow pending renders to finish. A resize needs its own readiness check.
     await nextFrame();
     await nextFrame();
     await host.updateComplete;
@@ -61,6 +61,25 @@ async function settle(host: AdapterHost) {
     await host.updateComplete;
     await host.calendar.updateComplete;
 }
+
+async function resizeToCompactMonth(host: AdapterHost) {
+    host.calendar.style.width = '500px';
+    // ResizeObserver delivery and the subsequent frame can outlast settle().
+    await waitUntil(
+        () => host.calendar.shadowRoot!.querySelector('lms-calendar-month')?.compact,
+        'Month did not switch to compact layout at 500px',
+    );
+    await settle(host);
+}
+
+async function waitForWeekColumns(host: AdapterHost, count: number) {
+    await waitUntil(
+        () => host.calendar.shadowRoot!.querySelector('lms-calendar-week')?.visibleLength === count,
+        `Week did not render ${count} columns at ${host.calendar.style.width}`,
+    );
+    await settle(host);
+}
+
 function expectRange(host: AdapterHost) {
     const { start, end } = host.calendar.visibleRange;
     const inclusive = new Date(`${end}T00:00:00Z`);
@@ -335,8 +354,7 @@ describe('Real Lit calendar/adapter integration', () => {
             `,
         );
         await settle(host);
-        host.calendar.style.width = '500px';
-        await settle(host);
+        await resizeToCompactMonth(host);
         const range = { ...host.calendar.visibleRange };
         const requests = host.requests.length;
         const month = host.calendar.shadowRoot!.querySelector('lms-calendar-month')!;
@@ -364,14 +382,16 @@ describe('Real Lit calendar/adapter integration', () => {
         );
         await settle(host);
         host.calendar.viewMode = 'week';
-        await settle(host);
+        // The first render can still use the runner viewport, not the 1000px fixture.
+        await waitForWeekColumns(host, 7);
         const wideRange = { ...host.calendar.visibleRange };
         host.calendar.style.width = '500px';
-        await settle(host);
+        await waitForWeekColumns(host, 3);
         expect(host.calendar.visibleRange).not.to.deep.equal(wideRange);
         expectRange(host);
         host.calendar.style.width = '1000px';
-        await settle(host);
+        await waitForWeekColumns(host, 7);
+        expect(host.calendar.visibleRange).to.deep.equal(wideRange);
         expectRange(host);
         for (let day = 0; day < 7; day++) {
             host.calendar.firstDayOfWeek = day;
@@ -381,8 +401,7 @@ describe('Real Lit calendar/adapter integration', () => {
         host.calendar.viewMode = 'month';
         host.calendar.monthDayBehavior = 'day';
         host.calendar.activeDate = { year: 2026, month: 3, day: 15 };
-        host.calendar.style.width = '500px';
-        await settle(host);
+        await resizeToCompactMonth(host);
         expectRange(host);
         const month = host.calendar.shadowRoot!.querySelector('lms-calendar-month')!;
         const summary = month.shadowRoot!.querySelector<HTMLButtonElement>(
