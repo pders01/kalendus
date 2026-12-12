@@ -141,6 +141,14 @@ already included in the raw totals; source maps can leave template lines
 unmapped. Compare actual gzip totals across builds with the same Bun version,
 not sums of per-source estimates. `bun run checksize` remains the release gate.
 
+### Compare time-zone behavior with Temporal
+
+With Bun 1.4+ run `bun scripts/compare-temporal.mjs` to compare the calendar's
+wall-time resolution against native Temporal at 15-minute intervals on selected
+transition and boundary dates. The script compares both rejection and exact
+epoch milliseconds, including the exclusive 24:00 end. It is an optional
+migration check, not a browser support test or a requirement for using Kalendus.
+
 ## Release checklist
 
 1. Use the exact candidate revision in a fresh checkout. Verify the package version, documented peer ranges, and [release notes](./release-notes.md) against its public contracts. Keep screenshots and design experiments out of the package.
