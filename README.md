@@ -61,6 +61,7 @@ Each instance auto-detects its locale from `<html lang="...">`. Override per-ins
 - **Get started:** [Define entries and set properties](docs/library-usage.md) or [connect HTML, React, or Lit](docs/integration-guide.md).
 - **Load data:** [Listen for committed ranges](docs/events.md#calendar-state-change), [connect the optional API server](docs/api-server.md), or [use the Expo bridge](https://github.com/pders01/kalendus/blob/main/expo-bridge/README.md).
 - **Customize the calendar:** [Size the views](docs/layout-and-positioning.md), [choose a theme](docs/theming.md), or [override CSS tokens](docs/css-tokens.md).
+- **Find time in a busy day (0.15.1):** [Grouped appointments](docs/layout-and-positioning.md#entry-overlap-handling) show occupied times separately, so you can select an uncovered gap between meetings.
 - **Use your own controls (0.15.0):** [Replace the toolbar](docs/library-usage.md#external-toolbar), [jump to a time](docs/library-usage.md#timeline-positioning) or [focus a loaded entry by ID](docs/library-usage.md#reveal-an-entry-by-id).
 - **Start a draft (0.15.0):** Enable [empty slot activation](docs/events.md#empty-slot-activation) or [single-day range selection](docs/events.md#single-day-time-range-selection). Your app provides the editor and saves the appointment.
 - **Handle interactions:** [Respond to activation and export](docs/events.md#cancelable-entry-requests) or [enable move and resize proposals](docs/events.md#entry-change-requests-opt-in).

@@ -8,6 +8,17 @@ section: Help & releases
 
 # Release Notes
 
+## 0.15.1
+
+### Upgrading from 0.15.0
+
+No application changes are required. Lit `^3.0.0` remains the only runtime peer. If you use the optional interaction controllers, update them together with the calendar so both agree on which slots are free.
+
+- **Day and Week:** [Grouped appointments](./layout-and-positioning.md#entry-overlap-handling) shade the times they occupy. Select a shaded band or the count to open the list above all-day cards. Uncovered gaps remain available for [slot activation](./events.md#empty-slot-activation) and range starts.
+- **Search results:** [`revealEntry()`](./library-usage.md#reveal-an-entry-by-id) briefly outlines the focused appointment, even after a tap or mouse click. The outline disappears without moving focus or opening the inspector.
+- **Month:** A shorter agenda header leaves more room for the first appointment in compact calendars without shrinking date buttons.
+- **Year:** A [single column](./layout-and-positioning.md#year-view-grid-columns) opens at the active month. Narrow touch layouts prioritize all seven dates. Press **F2** on a date to reach the week number and **Escape** to return.
+
 ## 0.15.0
 
 Published on npm as [`@jpahd/kalendus@0.15.0`](https://www.npmjs.com/package/@jpahd/kalendus/v/0.15.0). The [v0.15.0 source tag](https://github.com/pders01/kalendus/tree/v0.15.0) identifies the tested release commit. The optional server and Expo bridge remain source integrations.

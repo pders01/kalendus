@@ -70,7 +70,7 @@ The calendar responds to its own container, not the browser window. It uses `Res
 
 By default, below the larger of **768px** and **48 times the host font size**, Month uses quiet presence indicators. Selecting a date keeps Month open and shows its real events in a contextual list after the grid. The default full list initially shows up to 50 events with an explicit continuation action. In a sized Month, the grid and list share the view's scroll area; in an unsized Month, the page scrolls. The list does not create a separate vertical scroller in either case.
 
-**Unreleased:** in short compact Month embeds, the date and count share a line when they fit. This leaves more space for the first appointment without shrinking the date buttons.
+**In 0.15.1**, short compact Month embeds use less header space: the date and count share a line when they fit. This leaves more space for the first appointment without shrinking the date buttons.
 
 With default `month-day-behavior="auto"` and automatic presentation, wide Month shows in-cell previews. Its `+N` counts only hidden events, not the whole day, and opens **Day** for that date. With automatic presentation, `month-day-behavior="inline"` uses the compact grid and keeps date selection in Month even at wide sizes. `month-day-behavior="day"` disables the opt-in accordion Agenda and uses Day drill-down with automatic presentation. Explicit experimental `month-presentation="presence"` or `month-presentation="previews"` still selects dates inline. See [experimental presentation choices](./library-usage.md#experimental-presentation-choices) for the variants.
 
@@ -96,7 +96,7 @@ Day and Week reserve the same inline gutter for the date header, all-day band, a
 
 Year's automatic layout chooses from 1, 2, 3, 4, or 6 columns. Width and text size cap the number of columns that fit, with more room reserved for coarse-pointer targets. The aspect ratio **below the toolbar** sets the preferred shape; Year tries more columns (fewer rows), up to that cap, if the content is too tall. If the readable minimum still does not fit, the Year viewport can scroll vertically or pan all months horizontally without shrinking date targets.
 
-**Unreleased:** a single column opens at the active month. Scrolling to another month and refreshing entries keeps your place. On narrow touch screens, the week-number column gives way to seven date targets. With a date focused, press **F2** to show and focus its week number, then **Enter** to open Week or **Escape** to return to the date.
+**In 0.15.1**, a single column opens at the active month. Scrolling to another month and refreshing entries keeps your place. On narrow touch screens, the week-number column gives way to seven date targets. With a date focused, press **F2** to show and focus its week number, then **Enter** to open Week or **Escape** to return to the date.
 
 Leave `--year-grid-columns` unset for automatic fitting. A positive integer pins the count at **all** widths and can introduce overflow. To tune only the narrower automatic branches, use the optional `--year-grid-columns-mobile` (default `1` when a one-column layout is chosen) or `--year-grid-columns-tablet` (default `2` when width caps the layout at two columns). These are not device-width media queries.
 
@@ -154,7 +154,7 @@ Day and Week use `layoutColumns()` to assign reusable side-by-side lanes. Collis
 
 **New in 0.15.0.** When two readable lanes won’t fit, a short first appointment can still appear separately above a group of later events. For example, a 09:00–09:15 Standup can stay visible above a count for three meetings starting at 09:30, even if its minimum display height extends past 09:30. This requires a real gap and enough space for both targets. The count still shows the meetings’ actual time range.
 
-**Unreleased:** shaded bands show when grouped events actually take place. Select any band to open the same list as the count. The panel sits above all-day cards. Gaps not covered by a control remain available for [slot activation](./events.md#empty-slot-activation) and range starts.
+**In 0.15.1**, shaded bands show when grouped events actually take place. Select any band to open the same list as the count. The panel sits above all-day cards. Gaps not covered by a control remain available for [slot activation](./events.md#empty-slot-activation) and range starts.
 
 If the lanes are too narrow, a count opens exactly the advertised timed occurrences, not unrelated events from that date. Unlike a Week all-day total, the timed count opens a bounded panel while leaving the time grid mounted. This does not change the active date or visible range. Closing the panel or pressing Escape returns focus to the count if it is still sufficiently visible; otherwise focus falls back to the timeline rather than pulling the count into view.
 
