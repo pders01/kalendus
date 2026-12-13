@@ -10,7 +10,7 @@ section: Get started
 
 `@jpahd/kalendus` provides the `<lms-calendar>` custom element as ESM, with TypeScript declarations and a custom elements manifest. Import the package once to register the element; keep this side-effect import in your bundle.
 
-This guide covers the published **0.14.0** package. Install the calendar and its only runtime peer, `lit`, then run the quick start in a bundled browser entry point:
+The install below uses the published **0.14.0** package. Features marked **0.15.0** require the [release candidate](./release-notes.md#0150). Install the calendar and its only runtime peer, `lit`, then run the quick start in a bundled browser entry point:
 
 ```sh
 bun add @jpahd/kalendus@0.14.0 'lit@^3.0.0'
@@ -189,9 +189,9 @@ labels. These options are not automatically
 exposed by the server adapter or Expo wrapper. Invalid values normalize to their
 defaults.
 
-### External toolbar (unreleased)
+### External toolbar
 
-These controls require a build from source after 0.14.0. The default `headerMode` is
+**New in 0.15.0.** The default `headerMode` is
 `'builtin'`. Set `header-mode="external"` or `calendar.headerMode = 'external'` to
 remove the entire header, including the identity line, and give the space to the
 view. Use ordinary buttons beside the calendar, not synthetic header events.
@@ -226,9 +226,9 @@ for (const button of document.querySelectorAll('#paging button')) {
 - Read-only `rangeTitle` is empty before the first render. It reflects the committed display period, not the fetch interval. Month ignores spillover, accordion Agenda shows a single date, and condensed Week retains the full-week title and its own visible-column controls. Use the event's `detail.range` for loading. Locale-only changes refresh the heading via `locale-ready` without an extra navigation event.
 - Give the surrounding section a visible name, label the controls, and keep keyboard focus on the initiating button. For view buttons, update `aria-pressed` from the committed view. The calendar retains its own named region and polite range announcement; don't add a second live region.
 
-### Timeline positioning (unreleased)
+### Timeline positioning
 
-In a source build after 0.14.0, assign `calendar.initialScrollTime = { hour: 9, minute: 30 }`
+**New in 0.15.0.** Assign `calendar.initialScrollTime = { hour: 9, minute: 30 }`
 or `'now'` before the first scrollable Day/Week layout. This property has no HTML
 attribute. It is applied once, not on data refresh, resizing or each navigation.
 Set `scrollTimeGrid = true` if you want detail scale even when 24 hours would fit.
@@ -242,11 +242,11 @@ Neither command changes the date or scrolls the outer page.
 
 `showNowIndicator` (boolean attribute `show-now-indicator`, off by default)
 draws a line in today's visible column. It uses the same local clock, updates each
-minute and does not follow the line by scrolling. See [timed styling](./css-tokens.md#timed-integration-tokens-unreleased).
+minute and does not follow the line by scrolling. See [timed styling](./css-tokens.md#timed-integration-tokens).
 
-### Reveal an entry by ID (unreleased)
+### Reveal an entry by ID
 
-Use `calendar.revealEntry(id, date?)` from a search result or notification. It returns a `Promise<boolean>` and does not require the editing module.
+**New in 0.15.0.** Use `calendar.revealEntry(id, date?)` from a search result or notification. It returns a `Promise<boolean>` and does not require the editing module.
 
 ```ts
 import '@jpahd/kalendus';
@@ -307,7 +307,7 @@ Both requests are cancelable and carry `{ entry, eventId? }`, using the original
 
 The opt-in [entry interactions module](./events.md#entry-change-requests-opt-in) adds move and resize proposals for explicit timed entries. Pointer gestures apply to Day/Week cards; app-owned controls can propose a change without dragging. Import the subpath separately; it never writes to `entries`.
 
-**Unreleased:** To start a new appointment, use [empty slot activation](./events.md#empty-slot-activation-unreleased) for clicks and taps, [single-day time range selection](./events.md#single-day-time-range-selection-unreleased) for drags, or both. Provide a labeled date/time form for keyboard and touch users. Neither interaction enables editing existing entries.
+**New in 0.15.0.** To start a new appointment, use [empty slot activation](./events.md#empty-slot-activation) for clicks and taps, [single-day time range selection](./events.md#single-day-time-range-selection) for drags, or both. Provide a labeled date/time form for keyboard and touch users. Neither interaction enables editing existing entries.
 
 ## Entry layout and year controls
 

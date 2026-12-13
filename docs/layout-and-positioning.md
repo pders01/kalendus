@@ -108,7 +108,7 @@ Without `kind`, the calendar first validates any supplied daily time window. A l
 
 All-day events are packed into lanes to avoid overlap. Sparse Week shows one bar per visible occurrence, with open edges if it continues outside the window. Week shows per-date all-day totals instead of bars when a column has less than about seven times the calendar font size in usable width or more than three rows are needed. A multi-day occurrence counts on each date it occupies. The total opens an all-day-only list for that date **in place of the Week grid**, without changing the active date, view mode, or visible range. Closing it remounts the grid and restores its prior timed position; focus returns to the count if it still exists, otherwise to the view.
 
-**Unreleased:** Escape also closes the all-day list. In shallow Week embeds the single row of totals scrolls with the day headings instead of being clipped to 35% of the grid. The calendar brings the list heading and returning count into view within its own scroll area.
+**New in 0.15.0.** Escape also closes the all-day list. In shallow Week embeds the single row of totals scrolls with the day headings instead of being clipped to 35% of the grid. The calendar brings the list heading and returning count into view within its own scroll area.
 
 Day retains an internally scrolling all-day band separate from its timeline. The default `--all-day-row-height: max(24px, 1.5rem)` scales with document text size; keep the row tall enough when overriding it.
 
@@ -148,7 +148,7 @@ Explicit timed entries instead describe one continuous interval with an exclusiv
 
 Day and Week use `layoutColumns()` to assign reusable side-by-side lanes. Collision checks include the card’s readable minimum height, so even appointments that do not overlap in time can need separate lanes when the timeline fits all 24 hours. A count means those cards cannot all fit at the current scale and column width; it does not mean all listed events happen at once.
 
-**Unreleased:** When two readable lanes won’t fit, a short first appointment can still appear separately above a group of later events. For example, a 09:00–09:15 Standup can stay visible above a count for three meetings starting at 09:30, even if its minimum display height extends past 09:30. This requires a real gap and enough space for both targets. The count still shows the meetings’ actual time range.
+**New in 0.15.0.** When two readable lanes won’t fit, a short first appointment can still appear separately above a group of later events. For example, a 09:00–09:15 Standup can stay visible above a count for three meetings starting at 09:30, even if its minimum display height extends past 09:30. This requires a real gap and enough space for both targets. The count still shows the meetings’ actual time range.
 
 If the lanes are too narrow, a count opens exactly the advertised timed occurrences, not unrelated events from that date. Unlike a Week all-day total, the timed count opens a bounded panel while leaving the time grid mounted. This does not change the active date or visible range. Closing the panel or pressing Escape returns focus to the count if it is still sufficiently visible; otherwise focus falls back to the timeline rather than pulling the count into view.
 

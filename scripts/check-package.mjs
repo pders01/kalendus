@@ -582,15 +582,15 @@ try {
     writeFileSync(join(consumer, 'quick-start.ts'), quickStart);
     writeFileSync(
         join(consumer, 'reveal.ts'),
-        docsExample('docs/library-usage.md', '### Reveal an entry by ID (unreleased)', 'ts'),
+        docsExample('docs/library-usage.md', '### Reveal an entry by ID', 'ts'),
     );
     writeFileSync(
         join(consumer, 'documented-ranges.ts'),
-        `${docsExample('docs/events.md', '## Single-day time range selection (unreleased)', 'ts')}\nexport { ranges, selectRange };\n`,
+        `${docsExample('docs/events.md', '## Single-day time range selection', 'ts')}\nexport { ranges, selectRange };\n`,
     );
     writeFileSync(
         join(consumer, 'documented-slots.ts'),
-        `${docsExample('docs/events.md', '## Empty slot activation (unreleased)', 'ts')}\nexport { slots };\n`,
+        `${docsExample('docs/events.md', '## Empty slot activation', 'ts')}\nexport { slots };\n`,
     );
     writeFileSync(
         join(consumer, 'documented-edits.ts'),

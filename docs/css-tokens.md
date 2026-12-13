@@ -8,7 +8,7 @@ section: Reference
 
 # CSS Custom Properties Reference
 
-These are supported overrides for **0.14.0**, with defaults for the neutral calendar. A custom property found in source or in a theme file is not necessarily used by the current calendar.
+These are supported overrides for the neutral calendar. Changes since the published **0.14.0** release are marked **0.15.0**. A custom property found in source or in a theme file is not necessarily used by the current calendar.
 
 Set overrides on `<lms-calendar>` after any [built-in theme](./theming.md). Custom properties inherit into the shadow tree, but defaults declared on the host can override values inherited from an ancestor. This example uses system colors for both light and dark schemes:
 
@@ -109,9 +109,9 @@ See [Height and Scrolling](./layout-and-positioning.md#height-and-scrolling) for
 
 The root computes event colors and several backgrounds itself. Use `CalendarEntry.color` for an event-specific accent, not `--entry-color` as a host-wide override. Timed cards use `--background-color` for the surface; all-day spans derive their surfaces from the event color.
 
-### Timed integration tokens (unreleased)
+### Timed integration tokens
 
-Source builds after 0.14.0 accept these host overrides. For example, set
+**New in 0.15.0.** For example, set
 `--entry-timed-tint: 8%` to blend each timed card's own accent over its surface
 without fading text or exposing cards underneath. Check contrast with your palette.
 
@@ -206,7 +206,7 @@ Use the dimension, Week count, and Year controls rather than replacing calendar 
 | `--day-text-align`     | `center`                           | Text alignment within the Day grid                                                              |
 | `--day-padding`        | `0.5em`                            | Inline inset of time grid and date headers                                                      |
 | `--all-day-row-height` | `max(24px, 1.5rem)`                | Height of all-day rows and Month preview rows; preserve readable lines and targets              |
-| `--all-day-max-height` | `12rem`                            | Day/Week all-day band limit. The additional 35% cap applies to bars, not Week totals (unreleased). |
+| `--all-day-max-height` | `12rem`                            | Day/Week all-day band limit. As of 0.15.0, the additional 35% cap applies to bars, not Week totals. |
 | `--hour-text-align`    | `center`                           | Alignment of hour labels                                                                        |
 | `--separator-border`   | `1px solid var(--separator-light)` | Border below date headers and around Week tracks; hourly lines use `--separator-light` directly |
 | `--sidebar-border`     | `1px solid var(--separator-light)` | Border along the time gutter                                                                    |

@@ -57,7 +57,7 @@ For rendered entries, `entry` is the canonical source object: it retains the ori
 
 ### `entry-activate`
 
-**Unreleased, after 0.14.0:** `detail.anchorRect?: DOMRectReadOnly` is a viewport-relative
+**New in 0.15.0:** `detail.anchorRect?: DOMRectReadOnly` is a viewport-relative
 snapshot of the invoking card, list button or accordion row for pointer and keyboard
 activation. It is not a live element. If absent, use an unanchored inspector. Dismiss
 or reposition a transient preview on scroll or resize. Call `preventDefault()`
@@ -99,9 +99,9 @@ The default ICS exporter uses the original endpoints: all-day spans have exclusi
 
 Non-cancelable `{ error, entry, eventId }` notification when generation or download setup fails. It comes from the inspector or the inline Agenda download button, and that surface shows the error. `entry` may be undefined if an owner opened the inspector without an exportable record. Canceling `export-entry` does not emit `export-error`.
 
-## Empty slot activation (unreleased)
+## Empty slot activation
 
-Use `enableSlotActivation` from the optional ESM interaction module to start **host-owned** drafts in Day and Week. It works independently of move/resize permissions. Neither the main entry point nor the standalone IIFE enables it.
+**New in 0.15.0.** Use `enableSlotActivation` from the optional ESM interaction module to start **host-owned** drafts in Day and Week. It works independently of move/resize permissions. Neither the main entry point nor the standalone IIFE enables it.
 
 ```ts
 import '@jpahd/kalendus';
@@ -127,9 +127,9 @@ calendar.addEventListener('slot-activate', (event) => {
 
 Wait for the grid to render after changing views. Invalid inputs, unavailable columns, loading/error states, an open density panel and disconnected or disposed calendars do not activate. Enable once per instance and call `dispose()` before enabling again.
 
-## Single-day time range selection (unreleased)
+## Single-day time range selection
 
-Use `enableTimeRangeSelection` to propose both endpoints of a new appointment in Day or Week. Enable it independently or alongside slot activation and entry editing. The optional module never adds an entry, opens an editor or checks booking conflicts.
+**New in 0.15.0.** Use `enableTimeRangeSelection` to propose both endpoints of a new appointment in Day or Week. Enable it independently or alongside slot activation and entry editing. The optional module never adds an entry, opens an editor or checks booking conflicts.
 
 ```ts
 import '@jpahd/kalendus';

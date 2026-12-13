@@ -8,16 +8,30 @@ section: Help & releases
 
 # Release Notes
 
-## Unreleased
+## 0.15.0
 
-- In shallow Week views, opening and closing an all-day list keeps keyboard focus visible. Escape now closes the list. Timed lists keep the focused row in view when resizing changes which part of the panel scrolls.
+**Release candidate.** For the published 0.14.0 package, follow [Library Usage](./library-usage.md).
 
-- [Reveal an entry by ID](./library-usage.md#reveal-an-entry-by-id-unreleased) focuses a loaded appointment or a specific day of a multi-day entry, including rows behind Day and Week counts.
-- [Single-day time range selection](./events.md#single-day-time-range-selection-unreleased) adds an optional Day and Week drag preview and an exact start/end form API. Touch scrolling stays native.
-- [Empty slot activation](./events.md#empty-slot-activation-unreleased) lets a host start drafts from Day or Week clicks, taps and keyboard-accessible forms without enabling entry editing.
-- [External toolbar and timeline positioning](./library-usage.md#external-toolbar-unreleased): opt out of the header, page with `navigate()`, read the committed `rangeTitle`, jump to a wall-clock time or display a local now line.
-- [Entry activation](./events.md#entry-activate) includes an optional viewport anchor. [Timed styling](./css-tokens.md#timed-integration-tokens-unreleased) supports per-entry tint and compact resize grips. Existing resize targets are unchanged.
-- [Day and Week](./layout-and-positioning.md#entry-overlap-handling) can keep a short first appointment directly accessible above a later group without reducing either target.
+### Upgrading from 0.14.0
+
+No application changes are required. Lit `^3.0.0` remains the only runtime peer. The built-in toolbar stays on, and the calendar does not select empty times or create appointments by default.
+
+- **Bundled applications:** Import only the controllers you need from `@jpahd/kalendus/entry-interactions`. Selecting a start time, selecting a range and moving or resizing existing entries are independent options.
+- **Static pages and WebViews:** Replace `kalendus.iife.js` to use the new calendar methods. The standalone build includes Lit but not the optional interaction controllers.
+- **Expo bridge:** Regenerate the inline shell from the matching source revision when upgrading. The shell keeps the browser's new `anchorRect` out of native activation messages. Protocol v2 still delivers `{ entry, eventId? }`.
+
+### Connecting an application
+
+- Use an [external toolbar](./library-usage.md#external-toolbar) with `navigate()` and the localized `rangeTitle`. Keep using `calendar-state-change` and its exclusive-end range to load data.
+- [Position the timeline](./library-usage.md#timeline-positioning) on first display, jump to a time on demand or show the current local time without moving the user's scroll position.
+- [Reveal an entry by ID](./library-usage.md#reveal-an-entry-by-id) to focus a loaded appointment without opening the inspector. For your own inspector, [entry activation](./events.md#entry-activate) now supplies an optional viewport rectangle.
+- Start a draft from an [empty slot](./events.md#empty-slot-activation) by click or tap, or [select a range](./events.md#single-day-time-range-selection) by dragging within one day. Provide labeled form controls for exact times and keyboard access. Touch scrolling stays native. Your app checks availability and permissions and saves the appointment.
+
+### Day and Week improvements
+
+- [Dense schedules](./layout-and-positioning.md#entry-overlap-handling) can show a short first appointment separately from a later group without reducing either target.
+- In shallow Week views, opening and closing an [all-day list](./layout-and-positioning.md#all-day-events) keeps keyboard focus visible. Escape now closes the list. Timed lists keep the focused row in view when resizing changes which part of the panel scrolls.
+- [Timed styling](./css-tokens.md#timed-integration-tokens) supports per-entry tint, compact resize grips and a custom current-time color. The grip's hit area is unchanged.
 
 ## 0.14.0
 
