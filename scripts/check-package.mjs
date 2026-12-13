@@ -581,6 +581,10 @@ try {
     );
     writeFileSync(join(consumer, 'quick-start.ts'), quickStart);
     writeFileSync(
+        join(consumer, 'landing-page.ts'),
+        docsExample('docs/site/src/content/docs/index.mdx', '## Quick usage', 'ts'),
+    );
+    writeFileSync(
         join(consumer, 'reveal.ts'),
         docsExample('docs/library-usage.md', '### Reveal an entry by ID', 'ts'),
     );
@@ -656,6 +660,7 @@ edits.dispose();
                 files: [
                     'index.ts',
                     'quick-start.ts',
+                    'landing-page.ts',
                     'reveal.ts',
                     'documented-edits.ts',
                     'documented-slots.ts',

@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Rendering Pipeline'
-order: 3
-tags: docs
-section: Contribute
+description: Follow an entry from validation through layout, slot assignment and rendering.
 ---
 
 # Rendering Pipeline

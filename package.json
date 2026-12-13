@@ -21,6 +21,7 @@
         "url": "https://github.com/pders01/kalendus.git"
     },
     "workspaces": [
+        "docs/site",
         "server"
     ],
     "files": [
@@ -65,7 +66,7 @@
         "lint:lit-analyzer": "lit-analyzer",
         "format": "npm run format:files -- --write",
         "format:check": "npm run format:files -- --check",
-        "format:files": "oxfmt '{src,test,scripts,expo-bridge,server/{src,test,scripts},.storybook}/**/*.{ts,tsx,js,mjs,cjs}' 'server/*.{ts,js,json}' '*.config.{ts,js,mjs}' '.github/workflows/*.yml' 'vitest.shims.d.ts' 'README.md' '*.json'",
+        "format:files": "oxfmt '{src,test,scripts,expo-bridge,server/{src,test,scripts},.storybook}/**/*.{ts,tsx,js,mjs,cjs}' 'server/*.{ts,js,json}' 'docs/site/*.{mjs,json}' 'docs/site/src/**/*.ts' '*.config.{ts,js,mjs}' '.github/workflows/*.yml' 'vitest.shims.d.ts' 'README.md' '*.json'",
         "analyze": "cem analyze --litelement --globs \"src/**/*.ts\" --exclude \"src/**/*.stories.ts\" --exclude \"src/lib/debug/**\" && oxfmt --write custom-elements.json",
         "analyze:watch": "cem analyze --litelement --globs \"src/**/*.ts\" --exclude \"src/**/*.stories.ts\" --exclude \"src/lib/debug/**\" --watch",
         "checksize": "bun scripts/checksize.mjs",
@@ -93,13 +94,11 @@
         "demo:gif": "node scripts/record-demo-gif.mjs",
         "docs:sync": "node scripts/sync-docs.mjs",
         "docs:sync:check": "node scripts/sync-docs.mjs --check",
-        "docs:build": "node scripts/sync-docs.mjs --check && rimraf _site && eleventy && node scripts/check-docs-links.mjs",
-        "docs:serve": "eleventy --serve"
+        "docs:build": "node scripts/sync-docs.mjs --check && bun run --cwd docs/site build && node scripts/check-docs-links.mjs",
+        "docs:serve": "bun run --cwd docs/site dev"
     },
     "dependencies": {},
     "devDependencies": {
-        "@11ty/eleventy": "^3.1.8",
-        "@11ty/eleventy-plugin-syntaxhighlight": "^5.0.2",
         "@custom-elements-manifest/analyzer": "^0.11.0",
         "@lit/localize": "^0.12.2",
         "@lit/localize-tools": "^0.8.1",
@@ -121,11 +120,11 @@
         "@web/test-runner-playwright": "^0.11.1",
         "@webcomponents/webcomponentsjs": "^2.8.0",
         "chai": "^6.2.2",
-        "github-slugger": "2.0.0",
         "lightningcss": "1.31.1",
         "lit": "^3.3.2",
         "lit-analyzer": "^2.0.3",
         "magic-string": "0.30.21",
+        "mdast-util-from-markdown": "2.1.0",
         "mocha": "^11.7.5",
         "oxfmt": "0.35.0",
         "oxlint": "1.50.0",
@@ -138,6 +137,7 @@
         "ts-node": "^10.9.2",
         "tslib": "^2.8.1",
         "typescript": "^5.9.3",
+        "unist-util-visit": "5.2.0",
         "vite": "^7.3.8",
         "vite-plugin-static-copy": "^3.2.0",
         "vitest": "^4.1.12"

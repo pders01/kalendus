@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'CSS Token Reference'
-order: 2
-tags: docs
-section: Reference
+description: Look up supported CSS custom properties and their defaults for calendar views, entries and controls.
 ---
 
 # CSS Custom Properties Reference

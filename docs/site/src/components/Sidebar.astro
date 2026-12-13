@@ -1,0 +1,18 @@
+---
+import Sidebar from '@astrojs/starlight/components/Sidebar.astro';
+---
+<div id="docs-sidebar"><Sidebar /></div>
+
+<script>
+    // The native menu button and permanent sidebar trade places at Starlight's
+    // desktop breakpoint. Don't strand keyboard focus on a disappearing control.
+    const menu = document.querySelector<HTMLButtonElement>('[popovertarget="starlight__sidebar"]')!;
+    const sidebar = document.getElementById('docs-sidebar')!;
+    matchMedia('(min-width: 50em)').addEventListener('change', ({ matches }) => {
+        if (matches && document.activeElement === menu) {
+            sidebar.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+        } else if (!matches && sidebar.contains(document.activeElement)) {
+            menu.focus();
+        }
+    });
+</script>

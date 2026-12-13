@@ -1,12 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix, relative, sep } from 'node:path';
 
+import { fromMarkdown } from 'mdast-util-from-markdown';
 import { parse } from 'parse5';
+import { visit } from 'unist-util-visit';
 
-import { pathPrefix } from '../eleventy.config.mjs';
+import { base as pathPrefix, guideLink, sidebar, site as deployment } from '../docs/site/site.mjs';
 
-const site = process.argv[2] ?? '_site';
-const origin = 'https://docs.invalid';
+const site = process.argv[2] ?? 'docs/site/dist';
+const origin = deployment.origin;
 const files = new Set(
     readdirSync(site, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
@@ -17,7 +19,23 @@ const pages = new Map();
 function collect(node, page) {
     if (node.attrs) {
         const id = node.attrs.find(({ name }) => name === 'id');
-        if (id) page.anchors.add(id.value);
+        if (id) {
+            if (page.anchors.has(id.value))
+                throw new Error(`${page.file}: duplicate ID ${id.value}`);
+            page.anchors.add(id.value);
+        }
+        const asset =
+            node.tagName === 'link' &&
+            node.attrs.some(
+                ({ name, value }) =>
+                    name === 'rel' && ['icon', 'stylesheet', 'preload'].includes(value),
+            );
+        if (asset || ['img', 'script'].includes(node.tagName)) {
+            const url = node.attrs.find(
+                ({ name }) => name === (node.tagName === 'link' ? 'href' : 'src'),
+            );
+            if (url) page.links.add(url.value);
+        }
         if (node.tagName === 'a') {
             const href = node.attrs.find(({ name }) => name === 'href');
             const named = node.attrs.find(({ name }) => name === 'name');
@@ -30,12 +48,25 @@ function collect(node, page) {
 
 for (const file of files) {
     if (!file.endsWith('.html')) continue;
-    const page = { anchors: new Set(), links: new Set() };
+    const page = { file, anchors: new Set(), links: new Set() };
     collect(parse(readFileSync(join(site, file), 'utf8')), page);
     pages.set(file, page);
 }
 
 if (!pages.has('index.html')) throw new Error(`Missing docs homepage in ${site}`);
+for (const { items } of sidebar) {
+    for (const slug of items) {
+        if (!pages.has(slug + '/index.html')) throw new Error(`Missing guide: ${slug}`);
+    }
+}
+
+// The README no longer renders as the homepage, but its guide links and
+// published homepage fragments must continue to resolve in the built site.
+const readme = fromMarkdown(readFileSync('README.md', 'utf8'));
+const readmeLinks = pages.get('index.html').links;
+visit(readme, ['link', 'definition', 'image'], ({ url }) => {
+    readmeLinks.add(url.startsWith('docs/') ? guideLink(url.slice(5)) : url);
+});
 
 function linkError(href, base) {
     let target, pathname, fragment;

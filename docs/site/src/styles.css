@@ -1,0 +1,24 @@
+.showcase {
+    min-inline-size: 0;
+    text-align: center;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-text-accent);
+}
+
+.showcase img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    margin-block-end: 0.5rem;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.5rem;
+}
+
+.sl-markdown-content .table-scroll {
+    overflow: auto;
+}
+
+.sl-markdown-content .table-scroll table {
+    display: table;
+    width: 100%;
+}

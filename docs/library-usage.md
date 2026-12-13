@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Library Usage'
-order: 1
-tags: docs
-section: Get started
+description: Install Kalendus, supply entries and control the calendar through its public properties and methods.
 ---
 
 # Using Kalendus as a Library

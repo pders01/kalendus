@@ -1,0 +1,18 @@
+---
+const base = import.meta.env.BASE_URL;
+---
+<div id="main" class="docs-version" data-pagefind-ignore>
+    Guides follow main and may include unreleased features.{' '}
+    <a href={base + 'docs/release-notes/#0151'}>0.15.1 release notes</a>
+</div>
+
+<style>
+    a { color: var(--sl-color-text-accent); }
+    .docs-version {
+        padding: 0.5rem var(--sl-content-pad-x);
+        color: var(--sl-color-gray-2);
+        font-size: var(--sl-text-sm);
+        text-align: center;
+        border-block-end: 1px solid var(--sl-color-hairline);
+    }
+</style>

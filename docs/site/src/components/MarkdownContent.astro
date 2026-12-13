@@ -1,0 +1,35 @@
+---
+import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
+---
+<MarkdownContent><slot /></MarkdownContent>
+
+<script>
+    // The static HTML supports keyboard panning without JS. Remove redundant
+    // tab stops when content fits, but don't take focus away during a resize.
+    function update(region: HTMLElement) {
+        if (region.scrollWidth > region.clientWidth) {
+            region.tabIndex = 0;
+            region.setAttribute('role', 'region');
+            region.setAttribute('aria-label', region.dataset.scrollLabel!);
+        } else if (region !== document.activeElement) {
+            for (const attr of ['tabindex', 'role', 'aria-label']) region.removeAttribute(attr);
+        }
+    }
+
+    const observer = new ResizeObserver((entries) => {
+        for (const { target } of entries) update(target as HTMLElement);
+    });
+    for (const region of document.querySelectorAll<HTMLElement>('.sl-markdown-content :is(.table-scroll, pre)')) {
+        region.dataset.scrollLabel = region.getAttribute('aria-label') ?? 'Code example';
+        observer.observe(region);
+        region.addEventListener('blur', () => update(region));
+        // WebKit can redirect the arrow keys to the page instead of the region.
+        region.addEventListener('keydown', (event) => {
+            if (event.target !== region || event.altKey || event.ctrlKey || event.metaKey ||
+                event.shiftKey || region.scrollWidth <= region.clientWidth) return;
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            region.scrollBy({ left: event.key === 'ArrowLeft' ? -40 : 40 });
+        });
+    }
+</script>

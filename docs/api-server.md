@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'API Server Guide'
-order: 2
-tags: docs
-section: Integrate
+description: Run the optional Hono and SQLite calendar server locally, authorize requests, and synchronize entries.
 ---
 
 # API Server Guide

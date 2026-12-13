@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Layout & Positioning'
-order: 1
-tags: docs
-section: Customize
+description: Size each calendar view and understand scrolling, overlapping appointments and all-day rows.
 ---
 
 # Layout & Positioning Guide

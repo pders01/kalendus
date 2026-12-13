@@ -99,7 +99,8 @@ jobs:
               with:
                   node-version: 24
             - *install-container-bun
-            - *install-browser-deps
+            # Production E2E also builds the Starlight site.
+            - run: bun install --frozen-lockfile --filter './' --filter kalendus-docs
             - run: bun run test-storybook
             # playwright.config.ts owns production build/start/cleanup.
             - run: bun run test:e2e

@@ -1,8 +1,0 @@
-{
-    "layout": "base.njk",
-    "title": "Overview",
-    "order": 0,
-    "tags": "docs",
-    "section": "Get started",
-    "permalink": "/"
-}

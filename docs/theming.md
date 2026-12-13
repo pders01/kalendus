@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Theming Reference'
-order: 2
-tags: docs
-section: Customize
+description: Choose a built-in calendar theme or customize colors and typography with CSS.
 ---
 
 # Theming & CSS Custom Properties

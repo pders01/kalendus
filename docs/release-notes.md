@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Release Notes'
-order: 2
-tags: docs
-section: Help & releases
+description: Find published versions, changes and upgrade instructions for Kalendus.
 ---
 
 # Release Notes

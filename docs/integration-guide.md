@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Integration Guide'
-order: 1
-tags: docs
-section: Integrate
+description: Connect the calendar to vanilla JavaScript, framework applications and the optional API server.
 ---
 
 # Integration Guide

@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Troubleshooting'
-order: 1
-tags: docs
-section: Help & releases
+description: Diagnose missing entries, sizing problems, locale issues and common integration mistakes.
 ---
 
 # Troubleshooting

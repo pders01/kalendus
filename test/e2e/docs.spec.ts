@@ -14,7 +14,7 @@ test.beforeAll(async () => {
         root: realpathSync('.'),
         base: '/kalendus/',
         configFile: false,
-        build: { outDir: '_site' },
+        build: { outDir: 'docs/site/dist' },
         preview: { host: '127.0.0.1', port: 0 },
     });
     base = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/kalendus/`;
@@ -24,12 +24,12 @@ test.afterAll(async () => {
     await server?.close();
 });
 
-test('serves the README preview and its click-to-play showcase under the site prefix', async ({
+test('serves the landing page preview and its click-to-play showcase under the site prefix', async ({
     page,
 }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto(base);
-    const showcase = page.getByRole('link', { name: /^Play the .* Kalendus showcase/ });
+    const showcase = page.getByRole('link', { name: /Play the showcase/ });
     const poster = showcase.getByRole('img');
     await expect(poster).toBeVisible();
     await expect
@@ -53,7 +53,7 @@ test('keeps docs tables and code within the reading column and keyboard-scrollab
             .toBe(375);
     }
     await page.goto(`${base}docs/library-usage/`);
-    for (const label of [/^Table:/, /^Code example$/]) {
+    for (const label of [/^Table:/, /^Code example \d+:/]) {
         const scrollable = page.getByRole('region', { name: label }).first();
         await expect(scrollable).toHaveAttribute('tabindex', '0');
         await scrollable.focus();
@@ -64,9 +64,7 @@ test('keeps docs tables and code within the reading column and keyboard-scrollab
     }
 });
 
-test('groups navigation sections once and keeps links usable without JavaScript', async ({
-    browser,
-}) => {
+test('keeps navigation and examples usable without JavaScript', async ({ browser }) => {
     const context = await browser.newContext({
         javaScriptEnabled: false,
         viewport: { width: 375, height: 667 },
@@ -74,9 +72,22 @@ test('groups navigation sections once and keeps links usable without JavaScript'
     try {
         const page = await context.newPage();
         await page.goto(base);
-        const navigation = page.getByRole('navigation', { name: 'Documentation' });
-        const sections = await navigation.getByRole('heading').allTextContents();
-        expect(sections).toEqual([
+        await page.getByRole('link', { name: 'Get started' }).click();
+        await expect(page).toHaveURL(/\/docs\/library-usage\/$/);
+        await expect(page.locator('.docs-version')).toContainText('unreleased features');
+        const skip = page.getByRole('link').first();
+        await expect(skip).toHaveAccessibleName(/Skip to/);
+        await skip.focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/#_top$/);
+        await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+
+        const navigation = page.getByRole('navigation', { name: 'Main', exact: true });
+        await navigation.getByRole('button', { name: 'Menu' }).click();
+        const current = navigation.getByRole('link', { name: 'Library Usage' });
+        await expect(current).toBeVisible();
+        await expect(current).toHaveAttribute('aria-current', 'page');
+        await expect(navigation.locator('summary')).toHaveText([
             'Get started',
             'Integrate',
             'Customize',
@@ -84,24 +95,18 @@ test('groups navigation sections once and keeps links usable without JavaScript'
             'Help & releases',
             'Contribute',
         ]);
-        // WebKit's default Tab policy can skip links. Check order, then activate by keyboard.
-        const firstLink = page.getByRole('link').first();
-        await expect(firstLink).toHaveAccessibleName('Skip to main content');
-        await firstLink.focus();
-        await page.keyboard.press('Enter');
-        await expect(page.getByRole('main')).toBeFocused();
-        await expect(page.locator('.docs-version')).toContainText('unreleased features');
-        await navigation.getByRole('link', { name: 'Library Usage' }).click();
-        await expect(page).toHaveURL(/\/docs\/library-usage\/$/);
-        await expect(navigation.getByRole('link', { name: 'Library Usage' })).toHaveAttribute(
-            'aria-current',
-            'page',
-        );
-        await page.locator('summary').click();
-        const contents = page.getByRole('navigation', { name: 'On this page' });
+        await page.keyboard.press('Escape');
+        await expect(current).toBeHidden();
+        const contents = page.getByRole('navigation', { name: /^On this page/ });
+        await contents.locator('summary').click();
         await contents.getByRole('link', { name: 'Data contracts' }).click();
         await expect(page).toHaveURL(/\/docs\/library-usage\/#data-contracts$/);
-        await expect(page.getByRole('heading', { name: 'Data contracts' })).toBeInViewport();
+        await expect(page.locator('main pre').first()).toHaveAttribute('tabindex', '0');
+        await expect(page.locator('main .table-scroll').first()).toHaveAttribute('tabindex', '0');
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expect(current).toBeVisible();
+        await navigation.getByRole('link', { name: 'Events Reference' }).click();
+        await expect(page).toHaveURL(/\/docs\/events\/$/);
     } finally {
         await context.close();
     }
@@ -116,7 +121,7 @@ test('removes a code tab stop after it stops overflowing and loses focus', async
     await page.setViewportSize({ width: 1400, height: 900 });
     await expect.poll(() => code.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
     await expect(code).toBeFocused();
-    await page.locator('.site-header a').first().focus();
+    await page.locator('header a').first().focus();
     await expect(code).not.toHaveAttribute('tabindex', '0');
     await expect(code).not.toHaveAttribute('role', 'region');
 });
@@ -129,32 +134,56 @@ test('keeps deep-link headings below the header and returns focus on navigation 
     await expect
         .poll(() =>
             page.evaluate(() => {
-                const header = document.querySelector('.site-header')!.getBoundingClientRect();
+                const header = document.querySelector('header')!.getBoundingClientRect();
                 const heading = document.getElementById('data-contracts')!.getBoundingClientRect();
                 return heading.top - header.bottom;
             }),
         )
         .toBeGreaterThanOrEqual(0);
 
-    await page.goto(base);
-    await page.getByRole('link', { name: 'local Storybook' }).click();
-    await expect(page).toHaveURL(/#storybook$/);
-    await expect
-        .poll(() =>
-            page.evaluate(
-                () =>
-                    document.querySelector(':target')!.getBoundingClientRect().top -
-                    document.querySelector('.site-header')!.getBoundingClientRect().bottom,
-            ),
-        )
-        .toBeGreaterThanOrEqual(0);
-
-    const toggle = page.getByRole('button', { name: 'Navigation' });
+    const toggle = page.getByRole('button', { name: 'Menu' });
+    const first = page
+        .getByRole('navigation', { name: 'Main', exact: true })
+        .getByRole('link')
+        .first();
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await page.getByRole('navigation', { name: 'Documentation' }).getByRole('link').first().focus();
+    await expect(first).toBeVisible();
+    await first.focus();
     await page.keyboard.press('Escape');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(first).toBeHidden();
     await expect(toggle).toBeFocused();
+    await page.goto(base);
+    await page.getByRole('link', { name: 'Storybook', exact: true }).first().click();
+    await expect(page).toHaveURL(/#storybook$/);
+    await expect(page.locator('h2#storybook')).toBeInViewport();
+});
+
+test('keeps focus in navigation when the sidebar changes modes', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 720 });
+    await page.goto(base + 'docs/events/');
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await menu.focus();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(
+        page
+            .getByRole('navigation', { name: 'Main', exact: true })
+            .getByRole('link', { name: 'Events Reference' }),
+    ).toBeFocused();
+    await page.setViewportSize({ width: 375, height: 720 });
+    await expect(menu).toBeFocused();
+});
+
+test('searches the built Pagefind index and follows a result within the Pages base', async ({
+    page,
+}) => {
+    await page.goto(base);
+    await page.getByRole('button', { name: 'Search' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Search' });
+    await dialog.locator('input').fill('revealEntry');
+    const result = dialog.locator('a[href*="/docs/library-usage/"]').first();
+    await expect(result).toBeVisible();
+    await result.click();
+    await expect(page).toHaveURL((url) => url.href.startsWith(base + 'docs/library-usage/'));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Library Usage');
 });

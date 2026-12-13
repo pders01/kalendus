@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Architecture'
-order: 2
-tags: docs
-section: Contribute
+description: Understand how the Lit components, view state and data model work together.
 ---
 
 # Architecture

@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Developer Guide'
-order: 1
-tags: docs
-section: Contribute
+description: Build Kalendus from source, test the calendar, maintain translations and prepare a release.
 ---
 
 # Developer Guide
@@ -82,6 +79,14 @@ lms-calendar {
 | **Performance spikes with huge entry sets** | Keep visible-range expansion bounded in `calendarModel.ts` and reuse normalized records/caches. Preserve segment-budget diagnostics.                                                     |
 | **Custom analytics on view changes**        | Use `calendar-state-change` for committed navigation. Only Year supplies `expand.detail.drillTarget`; Month and Week send `{ date }`. See [Events](./events.md#legacy-action-notifications). |
 
+## Documentation site
+
+Use Node.js 22.23.4 or newer and run `bun install --frozen-lockfile` at the repository root. Start the Astro Starlight site with `bun run docs:serve` and open the printed URL under `/kalendus/`. The static build goes to `docs/site/dist/`, the directory uploaded to GitHub Pages.
+
+- Edit the public guides in `docs/*.md`. Use a title and description in frontmatter, keep the first Markdown heading for GitHub, and link to sibling files as `./events.md#entry-activate`. The site rewrites those links and keeps the original title anchor.
+- Edit the splash page in `docs/site/src/content/docs/index.mdx` and navigation in `docs/site/site.mjs`. Keep the README independently useful. The site and README share the showcase files in `assets/`.
+- Run `bun run docs:build` to check generated sections, links and anchors. Run `bun run test:e2e:docs` to test navigation and search against the built site. To test another deployment path, set `DOCS_URL` to its full URL when building.
+
 ## Testing Tips
 
 - Unit tests live under `test/unit/`. Use `bun run test` for the Mocha suite or `bun run test -- --grep weekDisplayContext` to filter by a suite/test name. Adding a file path alone does not replace the configured test globs.
@@ -135,8 +140,7 @@ The packed browser smoke asserts a fixed public `activeDate`, checks that mounti
 Run `bun run build:all` and then `bun run report:bundle` to see the built files,
 gzip totals, and an approximate source-map breakdown of the eager calendar.
 The main graph follows static imports and re-exports, excluding Lit.
-Luxon still appears in `bun.lock` because Eleventy uses it to build the docs.
-It is not a dependency of the calendar.
+The private documentation workspace adds no runtime dependencies to the calendar.
 Other ESM files include lazy locale and export chunks and opt-in interactions.
 The standalone IIFE is a separate distribution. Static Lit HTML/CSS bytes are
 already included in the raw totals; source maps can leave template lines
@@ -172,7 +176,7 @@ needed for this optional check, not for using Kalendus.
 3. Review the production Storybook journeys and inspect the package contents. The release script builds ESM and IIFE, checks TypeScript and browser consumers of the packed ESM and installed server migrations, validates catalogs and built documentation links, runs the production dependency audit, and checks all three size budgets. The packed browser check matters: source-based component and Storybook tests do not exercise the minified npm entry point.
 4. On a real phone, select a Month date, read and export an Agenda event, then switch to Week to compare times. Check shipping Safari and enlarged text/RTL, shallow Week, compact Year drill-down, and keyboard focus return. For the opt-in edit path, separately check desktop move/resize and cancellation in Safari and the app's keyboard/touch alternatives. An automated proposal or canceled download is not a verified persistence workflow or native download. Keep screen-reader and Expo/Metro device verification separate from browser emulation.
 
-Tag the exact passing revision and verify the package name, version, and checksum before uploading its tarball. After publishing, check the registry dist-tag and install the exact version in a fresh consumer before updating the public release status. Update the pinned install in [Library Usage](./library-usage.md), the site banner, Storybook overview and release notes together. A push to GitHub’s `main` branch deploys the built docs to Pages. Verify the live install example and release links after deployment. Publishing the root calendar does not publish the server or Expo bridge or deploy the documentation.
+Tag the exact passing revision and verify the package name, version, and checksum before uploading its tarball. After publishing, check the registry dist-tag and install the exact version in a fresh consumer before updating the public release status. Update the pinned install in [Library Usage](./library-usage.md), the [site banner](https://github.com/pders01/kalendus/blob/main/docs/site/src/components/Banner.astro), Storybook overview and release notes together. A push to GitHub’s `main` branch deploys the built docs to Pages. Verify the live install example and release links after deployment. Publishing the root calendar does not publish the server or Expo bridge or deploy the documentation.
 
 ## Adding a New Locale
 

@@ -1,9 +1,6 @@
 ---
-layout: base.njk
 title: 'Events Reference'
-order: 1
-tags: docs
-section: Reference
+description: Handle calendar state changes, entry requests, empty slots and editing proposals in your application.
 ---
 
 # Custom Events Reference

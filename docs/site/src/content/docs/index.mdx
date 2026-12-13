@@ -1,0 +1,120 @@
+---
+title: Kalendus
+description: Add a calendar to your web app with a Lit web component. Show appointments in Day, Week, Month and Year views.
+template: splash
+hero:
+  title: '<span id="kalendus">Kalendus</span>'
+  tagline: A calendar web component for Day, Week, Month and Year views. You supply the appointments and decide how to edit them.
+  image:
+    html: |
+      <a class="showcase" href="./assets/demo.gif">
+        <img src="./assets/demo-preview.png" fetchpriority="high" width="1288" height="900" alt="Light and dark calendar views with overlapping appointments" />
+        Play the showcase (21 seconds)
+      </a>
+  actions:
+    - text: Get started
+      link: ./docs/library-usage/
+      icon: right-arrow
+    - text: Storybook
+      link: '#storybook'
+      variant: secondary
+    - text: GitHub
+      link: https://github.com/pders01/kalendus
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Installation
+
+Install Kalendus and Lit, its only runtime peer.
+
+```sh
+bun add @jpahd/kalendus 'lit@^3.0.0'
+```
+
+## Quick usage
+
+Import the component once in your browser entry point. This example opens a week and puts a meeting on Wednesday.
+
+```ts
+import '@jpahd/kalendus';
+
+const calendar = document.createElement('lms-calendar');
+const day = { year: 2026, month: 9, day: 2 };
+calendar.activeDate = day;
+calendar.viewMode = 'week';
+calendar.entries = [{
+    id: 'planning',
+    kind: 'timed',
+    heading: 'Release planning',
+    date: { start: day, end: day },
+    time: {
+        start: { hour: 9, minute: 30 },
+        end: { hour: 10, minute: 30 },
+    },
+}];
+document.body.append(calendar);
+```
+
+<p id="properties">
+    See <a id="event-structure" href="./docs/library-usage/#data-contracts">entry types and date boundaries</a> for all-day events, overnight shifts and time zones.
+</p>
+
+## Features
+
+<CardGrid>
+    <Card title="Switch views" icon="clock">
+        <span id="multiple-view-modes"></span>
+        <span id="month-flow-and-owner-supplied-status"></span>
+        <span id="year-view-controls"></span>
+        Compare overlapping appointments in Day and Week, read a selected day’s agenda in Month, or drill down from Year.
+        [Size the calendar to its container](./docs/layout-and-positioning/).
+    </Card>
+    <Card title="Use your own editor" icon="pencil">
+        <span id="advanced-event-handling"></span>
+        Listen for a click on a free slot or a drag across a time range. Your app handles permissions and saves changes.
+        [Connect interaction events](./docs/events/#empty-slot-activation).
+    </Card>
+    <Card title="Match your app" icon="setting">
+        <span id="modern-design"></span>
+        <span id="styling--theming"></span>
+        Start with a built-in theme, customize CSS properties, or provide your own toolbar.
+        [Choose a theme](./docs/theming/).
+    </Card>
+    <Card title="Localize each calendar" icon="translate">
+        <span id="per-instance-localization"></span>
+        <span id="supported-locales"></span>
+        Choose a locale and first day of the week per instance. Right-to-left layouts mirror the time grid and navigation.
+        [Set a locale](./docs/library-usage/#localization).
+    </Card>
+</CardGrid>
+
+## Storybook
+
+<span id="where-to-start"></span>
+Try different screen sizes and themes, or open **Integrations → Appointment creation** to select a free time. From a [Kalendus checkout](https://github.com/pders01/kalendus), run:
+
+```sh
+bun install --frozen-lockfile
+bun run storybook
+```
+
+## Documentation map
+
+<span id="docs-sidebar"></span>
+
+- [Library usage](./docs/library-usage/) · [Integration guide](./docs/integration-guide/)
+- [Layout and positioning](./docs/layout-and-positioning/) · [Theming](./docs/theming/)
+- [Events](./docs/events/) · [CSS tokens](./docs/css-tokens/)
+- [Troubleshooting](./docs/troubleshooting/) · [Release notes](./docs/release-notes/)
+
+<p id="development">
+    For contributors: <a href="./docs/developer-guide/">Developer guide</a>, <a id="testing" href="./docs/developer-guide/#testing-tips">Testing tips</a>, <a id="test-categories" href="./docs/developer-guide/#automated-test-matrix">Test matrix</a>, [Architecture](./docs/architecture/) and [Rendering pipeline](./docs/rendering-pipeline/).
+</p>
+
+<p>
+    Optional integrations: <a id="api-server-optional" href="./docs/api-server/">API server</a> and <a id="expo--react-native-optional" href="https://github.com/pders01/kalendus/tree/main/expo-bridge">Expo bridge</a>.
+</p>
+
+<p id="license">Kalendus is [MIT licensed](https://github.com/pders01/kalendus/blob/main/LICENSE).</p>
