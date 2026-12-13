@@ -288,6 +288,8 @@ Both requests are cancelable and carry `{ entry, eventId? }`, using the original
 
 The opt-in [entry interactions module](./events.md#entry-change-requests-opt-in) adds move and resize proposals for explicit timed entries. Pointer gestures apply to Day/Week cards; app-owned controls can propose a change without dragging. Import the subpath separately; it never writes to `entries`.
 
+**Unreleased:** To start a new appointment, use [empty slot activation](./events.md#empty-slot-activation-unreleased) for clicks and taps and provide a keyboard-accessible date/time form. This optional interaction does not turn on dragging or modify entries.
+
 ## Entry layout and year controls
 
 Day and Week fit all 24 hours when the space below their headers and all-day band allows it without losing timed-card detail. Otherwise they scroll at a readable scale. Use `scroll-time-grid` to always use that detail layout. See [Time Grid Sizing](./layout-and-positioning.md#time-grid-sizing).

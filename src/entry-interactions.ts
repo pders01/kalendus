@@ -1,5 +1,10 @@
 import type { CalendarEntryRequest } from './contracts.js';
-import { civilDayDifference, isValidCalendarDate, normalizeEntries } from './lib/calendarModel.js';
+import {
+    civilDayDifference,
+    isValidCalendarDate,
+    isValidCalendarTime,
+    normalizeEntries,
+} from './lib/calendarModel.js';
 import { timedSlotPrefix } from './lib/entrySlots.js';
 import { proposeTimedEntryChange, type TimedEntryOperation } from './lib/timedEntryChange.js';
 import type Calendar from './lms-calendar.js';
@@ -28,8 +33,28 @@ export interface EntryInteractions {
     dispose(): void;
 }
 
+export interface SlotActivation {
+    date: CalendarDate;
+    time: CalendarTime;
+    /** Viewport snapshot of the selected time band, not a live DOM reference. */
+    anchorRect: DOMRectReadOnly;
+    source: 'pointer' | 'api';
+}
+
+export interface SlotActivationOptions {
+    /** Pointer slots start at midnight and repeat every N minutes. Default: 15. */
+    snapMinutes?: number;
+}
+
+export interface SlotActivationController {
+    /** Activate an exact start from app-owned controls in a rendered Day or Week column. */
+    activate(date: CalendarDate, time: CalendarTime): boolean;
+    dispose(): void;
+}
+
 declare global {
     interface HTMLElementEventMap {
+        'slot-activate': CustomEvent<SlotActivation>;
         'entry-change-request': CustomEvent<EntryChangeRequest>;
     }
 }
@@ -40,6 +65,8 @@ type Column = { element: HTMLElement; date: CalendarDate };
 type Coordinates = { clientX: number; clientY: number };
 
 const attached = new WeakSet<Calendar>();
+const slotOwners = new WeakSet<Calendar>();
+const columnSelector = '.timed-content, .day-column';
 const dayMinutes = 1440;
 const move: EntryOperation = { kind: 'move' };
 const editAttribute = 'data-kalendus-edit';
@@ -137,6 +164,221 @@ function minuteAt(y: number, column: DOMRect, unclamped: boolean) {
     return unclamped ? minute : Math.max(0, Math.min(dayMinutes, minute));
 }
 
+function snapInterval(minutes?: number) {
+    const snap = minutes ?? 15;
+    if (!Number.isInteger(snap) || snap < 1 || snap > dayMinutes) {
+        throw new RangeError('snapMinutes must be an integer from 1 to 1440');
+    }
+    return snap;
+}
+
+function activeGrid(calendar: Calendar, signal: AbortSignal) {
+    if (
+        signal.aborted ||
+        !calendar.isConnected ||
+        calendar.loading ||
+        calendar.error ||
+        calendar.isUpdatePending ||
+        calendar.shadowRoot?.querySelector('#timed-panel, slot[name="entries-error"]')
+    )
+        return;
+    const view = calendar.shadowRoot?.querySelector<Grid>('lms-calendar-day, lms-calendar-week');
+    return view?.isUpdatePending ? undefined : view;
+}
+
+function columnFor(calendar: Calendar, signal: AbortSignal, date: CalendarDate) {
+    if (!isValidCalendarDate(date)) return;
+    const view = activeGrid(calendar, signal);
+    if (!view?.shadowRoot) return;
+    for (const element of view.shadowRoot.querySelectorAll<HTMLElement>(columnSelector)) {
+        const current = columnDate(view, element);
+        if (current && !civilDayDifference(date, current)) return { element, date: current };
+    }
+    return undefined;
+}
+
+function isEmpty(column: HTMLElement, y: number, pointerY?: number) {
+    // A click can fall beside a marker or snap back into a card. Reserve
+    // the whole displayed interval of each card and disclosure, not just its text.
+    for (const item of column.querySelector('slot')!.assignedElements()) {
+        const { top, bottom } = item.getBoundingClientRect();
+        // The late-night marker label can start above its duration mark.
+        const start =
+            item.getAttribute('data-display-mode') === 'time-mark'
+                ? item.shadowRoot!.querySelector('.main')!.getBoundingClientRect().top
+                : top;
+        // Allow subpixel layout rounding at shared endpoints.
+        if (
+            (y >= start - 0.05 && y < bottom - 0.05) ||
+            (pointerY !== undefined && pointerY >= start && pointerY < bottom)
+        )
+            return false;
+    }
+    return true;
+}
+
+function bandRect(box: DOMRect, start: number, end: number) {
+    const scale = box.height / dayMinutes;
+    return new DOMRectReadOnly(box.left, box.top + start * scale, box.width, (end - start) * scale);
+}
+
+const atMinute = (minute: number) => ({ hour: Math.floor(minute / 60), minute: minute % 60 });
+
+/** Enable empty timeline activation independently of permission to edit existing cards. */
+export function enableSlotActivation(
+    calendar: Calendar,
+    options: SlotActivationOptions = {},
+): SlotActivationController {
+    if (slotOwners.has(calendar))
+        throw new Error('Slot activation already enabled on this calendar');
+    const snap = snapInterval(options.snapMinutes);
+    slotOwners.add(calendar);
+    const scope = new AbortController();
+    const { signal } = scope;
+    let press:
+        | { column: HTMLElement; pointerId: number; x: number; y: number; box: DOMRect }
+        | undefined;
+    const reset = () => {
+        press = undefined;
+    };
+
+    function activate(
+        column: HTMLElement,
+        date: CalendarDate,
+        minute: number,
+        box: DOMRect,
+        pointerY?: number,
+    ) {
+        if (!box.height || !box.width) return false;
+        const anchorRect = bandRect(box, minute, Math.min(dayMinutes, minute + snap));
+        if (!isEmpty(column, anchorRect.top, pointerY)) return false;
+        calendar.dispatchEvent(
+            new CustomEvent<SlotActivation>('slot-activate', {
+                bubbles: true,
+                composed: true,
+                detail: {
+                    date: { ...date },
+                    time: atMinute(minute),
+                    anchorRect,
+                    source: pointerY === undefined ? 'api' : 'pointer',
+                },
+            }),
+        );
+        return true;
+    }
+
+    // Require a direct background press AND a native click. Never capture the
+    // pointer or cancel a browser scroll, card gesture, or keyboard action.
+    calendar.addEventListener(
+        'pointerdown',
+        (event) => {
+            reset();
+            const column = event.composedPath()[0];
+            if (
+                event.isPrimary &&
+                event.button === 0 &&
+                !event.defaultPrevented &&
+                column instanceof HTMLElement &&
+                column.matches(columnSelector) &&
+                column.getRootNode() === activeGrid(calendar, signal)?.shadowRoot
+            ) {
+                press = {
+                    column,
+                    pointerId: event.pointerId,
+                    x: event.clientX,
+                    y: event.clientY,
+                    box: column.getBoundingClientRect(),
+                };
+            }
+        },
+        { signal },
+    );
+    const moved = (event: MouseEvent) =>
+        press && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 5;
+    calendar.addEventListener(
+        'pointermove',
+        (event) => {
+            if (press?.pointerId === event.pointerId && moved(event)) reset();
+        },
+        { signal },
+    );
+    calendar.addEventListener('pointercancel', reset, { signal });
+    // Touch pointers leave on release, before the synthesized click.
+    calendar.addEventListener(
+        'pointerleave',
+        (event) => {
+            if (event.pointerType === 'mouse') reset();
+        },
+        { signal },
+    );
+    calendar.addEventListener('calendar-state-change', reset, { signal });
+    calendar.addEventListener(
+        'keydown',
+        (event) => {
+            if (event.key === 'Escape') reset();
+        },
+        { signal },
+    );
+    calendar.addEventListener(
+        'click',
+        (event) => {
+            const down = press;
+            const dragged = moved(event);
+            reset();
+            if (
+                !down ||
+                dragged ||
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                !event.detail ||
+                event.composedPath()[0] !== down.column
+            )
+                return;
+            const view = activeGrid(calendar, signal);
+            if (!view || down.column.getRootNode() !== view.shadowRoot) return;
+            const date = columnDate(view, down.column);
+            const box = down.column.getBoundingClientRect();
+            if (
+                !date ||
+                box.top !== down.box.top ||
+                box.height !== down.box.height ||
+                box.left !== down.box.left ||
+                box.width !== down.box.width ||
+                event.clientX < box.left ||
+                event.clientX >= box.right ||
+                event.clientY < box.top ||
+                event.clientY >= box.bottom
+            )
+                return;
+            const minute = Math.floor(minuteAt(event.clientY, box, false) / snap) * snap;
+            activate(down.column, date, minute, box, event.clientY);
+        },
+        { signal },
+    );
+
+    return {
+        activate(date, time) {
+            if (!isValidCalendarTime(time)) return false;
+            const target = columnFor(calendar, signal, date);
+            return (
+                !!target &&
+                activate(
+                    target.element,
+                    target.date,
+                    time.hour * 60 + time.minute,
+                    target.element.getBoundingClientRect(),
+                )
+            );
+        },
+        dispose() {
+            if (signal.aborted) return;
+            reset();
+            scope.abort();
+            slotOwners.delete(calendar);
+        },
+    };
+}
+
 function previewBand({ element, date }: Column, candidate: CalendarEntry) {
     const start = relativeMinute(date, candidate.date.start, candidate.time!.start);
     const end = relativeMinute(date, candidate.date.end, candidate.time!.end);
@@ -161,10 +403,7 @@ export function enableEntryInteractions(
 ): EntryInteractions {
     if (attached.has(calendar))
         throw new Error('Entry interactions already enabled on this calendar');
-    const snap = options.snapMinutes ?? 15;
-    if (!Number.isInteger(snap) || snap < 1 || snap > dayMinutes) {
-        throw new RangeError('snapMinutes must be an integer from 1 to 1440');
-    }
+    const snap = snapInterval(options.snapMinutes);
     attached.add(calendar);
     const scope = new AbortController();
     const document = calendar.ownerDocument;
@@ -272,12 +511,12 @@ export function enableEntryInteractions(
             if (!picked) return;
             const operation: EntryOperation = picked;
             const pane = grid.parentElement!;
-            const columns = [
-                ...scroller.querySelectorAll<HTMLElement>('.timed-content, .day-column'),
-            ].flatMap((element): Column[] => {
-                const date = columnDate(grid, element);
-                return date ? [{ element, date }] : [];
-            });
+            const columns = [...scroller.querySelectorAll<HTMLElement>(columnSelector)].flatMap(
+                (element): Column[] => {
+                    const date = columnDate(grid, element);
+                    return date ? [{ element, date }] : [];
+                },
+            );
             const down = { clientX: event.clientX, clientY: event.clientY };
             // End grips can start on either side of midnight. Keep the full pointer
             // displacement through the visual tail and let proposal validation bound the edit.

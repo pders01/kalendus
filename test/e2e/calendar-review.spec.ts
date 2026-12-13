@@ -59,6 +59,35 @@ test('pages, inspects and jumps to now with the host toolbar', async ({ page }) 
     await expect(calendar.locator('.now-indicator')).toBeInViewport();
 });
 
+test('starts drafts by keyboard and touch without turning entry taps into new appointments', async ({
+    page,
+}) => {
+    await page.goto(story('integrations-appointment-creation--empty-slots'));
+    const calendar = page.locator('lms-calendar');
+    const start = page.getByRole('button', { name: 'Start draft' });
+    const dialog = page.getByRole('dialog', { name: 'New appointment' });
+    await expect(calendar.locator('.day-column')).toHaveCount(7);
+    await start.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toContainText('2026-09-02 at 09:30');
+    await expect(dialog.getByLabel('Title')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(start).toBeFocused();
+    await expect(calendar.locator('lms-calendar-entry')).toHaveCount(0);
+
+    const column = calendar.locator('.day-column').nth(2);
+    const band = await column.boundingBox();
+    await page.touchscreen.tap(band!.x + band!.width / 2, band!.y + (band!.height * 577) / 1440);
+    await expect(dialog).toContainText('2026-09-02 at 09:30');
+    await dialog.getByLabel('Title').fill('Review returns');
+    await dialog.getByRole('button', { name: 'Add appointment' }).tap();
+    await expect(dialog).toBeHidden();
+    const card = calendar.getByRole('button', { name: /^Review returns/ });
+    await card.tap();
+    await expect(calendar.locator('lms-menu[open]')).toHaveCount(1);
+    await expect(dialog).toBeHidden();
+});
+
 test('opens Mobile View inside the configured phone canvas', async ({ page }) => {
     // Leave enough room for the Storybook toolbar and addon panel.
     await page.setViewportSize({ width: 1400, height: 1200 });

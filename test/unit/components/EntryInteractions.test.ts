@@ -3,6 +3,8 @@ import { resetMouse, sendKeys, sendMouse, setViewport } from '@web/test-runner-c
 
 import {
     enableEntryInteractions,
+    enableSlotActivation,
+    type SlotActivation,
     type EntryChangeRequest,
     type EntryInteractions,
 } from '../../../src/entry-interactions.js';
@@ -74,6 +76,200 @@ function point(card: HTMLElement, edge?: 'start' | 'end'): [number, number] {
         ),
     ];
 }
+
+describe('opt-in empty slot activation', () => {
+    before(async () => setViewport({ width: 1100, height: 700 }));
+    afterEach(async () => resetMouse());
+
+    function track(calendar: Calendar) {
+        const events: CustomEvent<SlotActivation>[] = [];
+        calendar.parentElement!.addEventListener('slot-activate', (e) => events.push(e));
+        return events;
+    }
+
+    for (const dir of ['ltr', 'rtl']) {
+        it(`uses the scrolled, condensed Week column and returns a snapped viewport snapshot (${dir})`, async () => {
+            const { calendar, scroller } = await setup('week', dir);
+            calendar.style.width = '570px';
+            calendar.scrollTimeGrid = true;
+            for (let frame = 0; frame < 5; frame++) await nextFrame();
+            const columns = scroller.querySelectorAll<HTMLElement>('.day-column');
+            expect(columns).to.have.length(3);
+            expect(await calendar.scrollToTime(time(8))).to.equal(true);
+            const box = columns[2].getBoundingClientRect();
+            const scale = box.height / 1440;
+            const position: [number, number] = [
+                Math.round(box.left + box.width / 2),
+                Math.round(box.top + 578 * scale),
+            ];
+            const events = track(calendar);
+            await sendMouse({ type: 'click', position });
+            expect(events.length).to.equal(0);
+            const slots = enableSlotActivation(calendar, { snapMinutes: 20 });
+            const original = calendar.entries;
+            await sendMouse({ type: 'click', position });
+            expect(events).to.have.length(1);
+            const [event] = events;
+            expect(event.target).to.equal(calendar);
+            expect(event.composed && event.bubbles && !event.cancelable).to.equal(true);
+            expect(event.detail.source).to.equal('pointer');
+            expect(event.detail.date).to.deep.equal({ ...date, day: 18 });
+            expect(event.detail.time).to.deep.equal(time(9, 20));
+            const { anchorRect } = event.detail;
+            expect(anchorRect.left).to.be.closeTo(box.left, 0.1);
+            expect(anchorRect.width).to.be.closeTo(box.width, 0.1);
+            expect(anchorRect.height).to.be.closeTo(20 * scale, 0.1);
+            scroller.scrollTop = 0;
+            expect(anchorRect.top).to.be.closeTo(box.top + 560 * scale, 0.1);
+            expect(calendar.entries).to.equal(original);
+            expect(calendar.activeDate).to.deep.equal(date);
+            expect(slots.activate({ ...date, day: 19 }, time(8))).to.equal(false);
+            slots.dispose();
+        });
+    }
+
+    it('supports exact keyboard form times, bounds the last slot and rejects stale or covered starts', async () => {
+        const { calendar, scroller } = await setup();
+        for (const snapMinutes of [0, -1, 0.5, 1441, NaN])
+            expect(() => enableSlotActivation(calendar, { snapMinutes })).to.throw(RangeError);
+        const slots = enableSlotActivation(calendar);
+        expect(() => enableSlotActivation(calendar)).to.throw(/already enabled/);
+        const events = track(calendar);
+        expect(slots.activate(date, time(9))).to.equal(false);
+        expect(slots.activate(date, time(24))).to.equal(false);
+        expect(slots.activate({ ...date, month: 0 }, time(11))).to.equal(false);
+        expect(slots.activate(date, time(23, 58))).to.equal(true);
+        const { detail } = events[0];
+        expect(detail.date).to.deep.equal(date);
+        expect(detail.date).not.to.equal(calendar.activeDate);
+        expect(detail.time).to.deep.equal(time(23, 58));
+        expect(detail.source).to.equal('api');
+        expect(detail.anchorRect.bottom).to.be.closeTo(
+            scroller.querySelector('.timed-content')!.getBoundingClientRect().bottom,
+            0.1,
+        );
+        calendar.loading = true;
+        await calendar.updateComplete;
+        expect(slots.activate(date, time(11))).to.equal(false);
+        calendar.loading = false;
+        calendar.viewMode = 'month';
+        expect(slots.activate(date, time(11))).to.equal(false);
+        await calendar.updateComplete;
+        expect(slots.activate(date, time(11))).to.equal(false);
+        calendar.viewMode = 'day';
+        await calendar.updateComplete;
+        await nextFrame();
+        expect(slots.activate(date, time(11))).to.equal(true);
+        slots.dispose();
+        const replacement = enableSlotActivation(calendar);
+        slots.dispose();
+        expect(slots.activate(date, time(11))).to.equal(false);
+        expect(replacement.activate(date, time(11))).to.equal(true);
+        calendar.remove();
+        expect(replacement.activate(date, time(11))).to.equal(false);
+        replacement.dispose();
+        expect(events).to.have.length(3);
+    });
+
+    it('leaves card activation and edits alone and ignores drags, scrolls and canceled presses', async () => {
+        const { calendar, card, scroller, activations, requests } = await setup();
+        calendar.scrollTimeGrid = true;
+        for (let i = 0; i < 5; i++) await nextFrame();
+        await calendar.scrollToTime(time(8));
+        const events = track(calendar);
+        const slots = enableSlotActivation(calendar);
+        const edits = enableEntryInteractions(calendar);
+        const [x, y] = point(card());
+        await sendMouse({ type: 'click', position: [x, y] });
+        expect(activations).to.have.length(1);
+        await press();
+        await pointerAt([x, y + 100]);
+        await release();
+        expect(requests).to.have.length(1);
+        await press();
+        await pointerAt([x, y + 125]);
+        await pointerAt([x, y + 100]);
+        await release();
+        await press();
+        scroller.scrollTop += 12;
+        await release();
+        await press();
+        calendar.dispatchEvent(new PointerEvent('pointercancel'));
+        await release();
+        expect(events.length).to.equal(0);
+        edits.dispose();
+        await sendMouse({ type: 'click', position: [x, y + 100] });
+        expect(events).to.have.length(1);
+        slots.dispose();
+        await sendMouse({ type: 'click', position: [x, y + 100] });
+        expect(events).to.have.length(1);
+    });
+
+    it('rejects a snap back into a card and never treats the preview tail as tomorrow', async () => {
+        const { calendar, scroller } = await setup();
+        calendar.scrollTimeGrid = true;
+        for (let frame = 0; frame < 5; frame++) await nextFrame();
+        const slots = enableSlotActivation(calendar, { snapMinutes: 60 });
+        const events = track(calendar);
+        const column = scroller.querySelector('.timed-content')!;
+        const clickMinute = async (minute: number) => {
+            const box = column.getBoundingClientRect();
+            await sendMouse({
+                type: 'click',
+                position: [
+                    Math.round(box.left + box.width / 2),
+                    Math.round(box.top + (minute * box.height) / 1440),
+                ],
+            });
+        };
+        await calendar.scrollToTime(time(9));
+        await clickMinute(645); // 10:45 is blank, but the 10:00 start is inside the lecture.
+        expect(events.length).to.equal(0);
+        expect(slots.activate(date, time(10, 30))).to.equal(true);
+        await calendar.scrollToTime(time(23));
+        await clickMinute(1450);
+        expect(events.length).to.equal(1);
+        await clickMinute(1435);
+        expect(events.length).to.equal(2);
+        expect(events[1].detail.time).to.deep.equal(time(23));
+        expect(events[1].detail.date).to.deep.equal(date);
+        slots.dispose();
+    });
+
+    it('reserves the shifted label on a late-night point marker', async () => {
+        const { calendar } = await setup();
+        calendar.timedEntryPresentation = 'marker';
+        calendar.entries = [{ ...entry, time: { start: time(23, 59), end: time(23, 59) } }];
+        for (let frame = 0; frame < 5; frame++) await nextFrame();
+        const slots = enableSlotActivation(calendar);
+        expect(slots.activate(date, time(23, 55))).to.equal(false);
+        expect(slots.activate(date, time(0))).to.equal(true);
+        slots.dispose();
+    });
+
+    it('does not activate the axis, a marker, or the area reserved by a density count', async () => {
+        const { calendar, scroller, card } = await setup();
+        calendar.timedEntryPresentation = 'marker';
+        // Removing the card tail changes the fitted scale after ResizeObserver runs.
+        for (let frame = 0; frame < 5; frame++) await nextFrame();
+        const slots = enableSlotActivation(calendar);
+        const events = track(calendar);
+        const [x, y] = point(card());
+        await sendMouse({ type: 'click', position: [x, y] });
+        expect(events.length).to.equal(0);
+        const axis = scroller.querySelector('.time-labels')!.getBoundingClientRect();
+        await sendMouse({ type: 'click', position: [Math.round(axis.left + 5), y] });
+        expect(slots.activate(date, time(9, 15))).to.equal(false);
+        calendar.entries = Array.from({ length: 10 }, (_, i) => ({ ...entry, id: `meeting-${i}` }));
+        await waitUntil(() => !!calendar.shadowRoot!.querySelector('.time-group'));
+        expect(slots.activate(date, time(9, 30))).to.equal(false);
+        calendar.shadowRoot!.querySelector<HTMLButtonElement>('.time-group')!.click();
+        await calendar.updateComplete;
+        expect(slots.activate(date, time(12))).to.equal(false);
+        expect(events.length).to.equal(0);
+        slots.dispose();
+    });
+});
 
 describe('opt-in timed entry interactions', () => {
     let controller: EntryInteractions | undefined;

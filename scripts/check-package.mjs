@@ -231,6 +231,16 @@ calendar.monthAgendaPresentation = 'accordion';
 calendar.style.cssText = 'width: 390px; height: 750px';
 document.body.append(calendar);
 window.smoke = { calendar, states, localeResults, localeErrors, registered: calendar instanceof Calendar,
+    async pickSlot() {
+        const { slots } = await import('./documented-slots.ts');
+        let selected;
+        calendar.addEventListener('slot-activate', ({detail}) => { selected = detail; }, { once: true });
+        const sent = slots.activate(calendar.activeDate, { hour: 10, minute: 7 });
+        slots.dispose();
+        return sent && selected?.source === 'api' && selected.date.day === 18 &&
+            selected.time.hour === 10 && selected.time.minute === 7 &&
+            selected.anchorRect instanceof DOMRectReadOnly && selected.anchorRect.height > 0;
+    },
     async propose() {
         const { enableEntryInteractions } = await import('@jpahd/kalendus/entry-interactions');
         const edits = enableEntryInteractions(calendar);
@@ -419,6 +429,11 @@ window.smoke = { calendar, states, localeResults, localeErrors, registered: cale
                 );
                 assert.equal(external.start, '2026-11-18');
                 assert.equal(external.positioned, true);
+                assert.equal(
+                    await page.evaluate(() => window.smoke.pickSlot()),
+                    true,
+                    'Expected the packed slot controller to dispatch the exact form time',
+                );
                 assert.equal(await calendar.locator('lms-calendar-header').count(), 0);
 
                 await page.goto(`${url}quick-start.html`);
@@ -472,7 +487,7 @@ window.smoke = { calendar, states, localeResults, localeErrors, registered: cale
                 assert.deepEqual(errors, []);
                 await checkLocaleOutage(browser, url, arabicChunkUrl, localeProbe);
                 console.log(
-                    `PASS packed ${name} runtime: lazy Arabic catalog, HTTP 503 fallback and recovery after reload, Month → Agenda → Week, timed inspector, bad collection diagnostic, displayed quick start/static HTML, Events proposal adoption, and Theming recipe styles and contrast`,
+                    `PASS packed ${name} runtime: lazy Arabic catalog, HTTP 503 fallback and recovery after reload, Month → Agenda → Week, timed inspector, bad collection diagnostic, displayed quick start/static HTML, Events slot activation and proposal adoption, and Theming recipe styles and contrast`,
                 );
             } finally {
                 await browser.close();
@@ -542,6 +557,10 @@ try {
     );
     writeFileSync(join(consumer, 'quick-start.ts'), quickStart);
     writeFileSync(
+        join(consumer, 'documented-slots.ts'),
+        `${docsExample('docs/events.md', '## Empty slot activation (unreleased)', 'ts')}\nexport { slots };\n`,
+    );
+    writeFileSync(
         join(consumer, 'documented-edits.ts'),
         // Keep the displayed code verbatim; export its controller for the app-owned request.
         `${docsExample('docs/events.md', '## Entry change requests (opt-in)', 'ts')}\nexport { edits };\n`,
@@ -601,7 +620,7 @@ edits.dispose();
             join(consumer, 'tsconfig.json'),
             JSON.stringify({
                 compilerOptions,
-                files: ['index.ts', 'quick-start.ts', 'documented-edits.ts'],
+                files: ['index.ts', 'quick-start.ts', 'documented-edits.ts', 'documented-slots.ts'],
             }),
         );
         run('bun', [

@@ -99,6 +99,34 @@ The default ICS exporter uses the original endpoints: all-day spans have exclusi
 
 Non-cancelable `{ error, entry, eventId }` notification when generation or download setup fails. It comes from the inspector or the inline Agenda download button, and that surface shows the error. `entry` may be undefined if an owner opened the inspector without an exportable record. Canceling `export-entry` does not emit `export-error`.
 
+## Empty slot activation (unreleased)
+
+Use `enableSlotActivation` from the optional ESM interaction module to start **host-owned** drafts in Day and Week. It works independently of move/resize permissions. Neither the main entry point nor the standalone IIFE enables it.
+
+```ts
+import '@jpahd/kalendus';
+import { enableSlotActivation, type SlotActivation } from '@jpahd/kalendus/entry-interactions';
+
+const calendar = document.querySelector('lms-calendar')!;
+const slots = enableSlotActivation(calendar, { snapMinutes: 15 });
+calendar.addEventListener('slot-activate', (event) => {
+    const { date, time, anchorRect, source }: SlotActivation = event.detail;
+    // Open your editor here. The calendar does not create an entry.
+    console.log(date, time, anchorRect.top, source);
+});
+
+// From a keyboard-accessible form, supply an exact start without pointer snapping:
+// slots.activate(calendar.activeDate, { hour: 9, minute: 35 });
+// On teardown, call slots.dispose() and remove your event listener.
+```
+
+- **Click or tap:** a direct press and click on the empty timeline background emits one `slot-activate` with `source: 'pointer'`. The start rounds **down** to the containing interval measured from local civil midnight. `snapMinutes` accepts integers 1–1440 (default 15); the last interval stops at midnight. Dragging, scrolling, the time axis, the all-day band, cards, markers and counts do not activate slots.
+- **Keyboard and assistive technology:** provide a labeled date/time form or equivalent native controls. Call `slots.activate(date, time)` with a date in the rendered columns and an exact civil time between 00:00 and 23:59. It returns `true` if it emitted the same event with `source: 'api'`. It does not navigate, move focus or scroll. See **Integrations → Appointment creation → Empty Slots** in Storybook for a working form and dialog.
+- **Empty means visually unoccupied**, not a booking guarantee. The selected start cannot be covered by a rendered timed card (including its minimum height), marker or disclosure range in the column. This checks the start, not a proposed duration. The host chooses the end, validates availability, permissions and time zones, and persists the draft.
+- **Payload:** `date` and `time` are plain calendar values. `anchorRect` is a viewport-relative snapshot of the column band starting there, one snap interval high at most. It can be offscreen for form requests; discard it after scrolling or resizing. The event bubbles, is composed and is not cancelable. Ignoring it changes nothing.
+
+Wait for the grid to render after changing views. Invalid inputs, unavailable columns, loading/error states, an open density panel and disconnected or disposed calendars do not activate. Enable once per instance and call `dispose()` before enabling again.
+
 ## Entry change requests (opt-in)
 
 Import `enableEntryInteractions` from `@jpahd/kalendus/entry-interactions` to opt in per calendar. The main entry point and standalone IIFE do not enable editing. On desktop, drag the body of an explicit timed card to move it or drag its marked top or bottom edge to resize a real endpoint. Week supports edits across rendered day columns. A valid drop emits one typed, bubbling and composed `entry-change-request`. Escape, a drop outside the grid, an invalid or unchanged schedule, or replacing the source entries during the drag emits nothing.
