@@ -150,6 +150,8 @@ Day and Week use `layoutColumns()` to assign reusable side-by-side lanes. Collis
 
 **New in 0.15.0.** When two readable lanes won’t fit, a short first appointment can still appear separately above a group of later events. For example, a 09:00–09:15 Standup can stay visible above a count for three meetings starting at 09:30, even if its minimum display height extends past 09:30. This requires a real gap and enough space for both targets. The count still shows the meetings’ actual time range.
 
+**Unreleased:** shaded bands show when grouped events actually take place. Select any band to open the same list as the count. The panel sits above all-day cards. Gaps not covered by a control remain available for [slot activation](./events.md#empty-slot-activation) and range starts.
+
 If the lanes are too narrow, a count opens exactly the advertised timed occurrences, not unrelated events from that date. Unlike a Week all-day total, the timed count opens a bounded panel while leaving the time grid mounted. This does not change the active date or visible range. Closing the panel or pressing Escape returns focus to the count if it is still sufficiently visible; otherwise focus falls back to the timeline rather than pulling the count into view.
 
 The internal `LayoutCalculator` defaults to legacy cascade when called without a layout mode; the calendar imports the column path directly. No synthetic exportable density events are introduced. Visible minimum-height previews may be taller than an event's true duration; their localized start/end range remains authoritative.

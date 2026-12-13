@@ -249,6 +249,50 @@ describe('opt-in empty slot activation', () => {
         slots.dispose();
     });
 
+    for (const mode of ['card', 'marker'] as const) {
+        it(`allows an exact free start in a ${mode} disclosure but not its button or its busy spans`, async () => {
+            const { calendar } = await setup();
+            calendar.style.cssText =
+                'width:320px;height:404px;font:15px system-ui;--entry-min-height:44px';
+            calendar.headerMode = 'external';
+            calendar.scrollTimeGrid = true;
+            calendar.timedEntryPresentation = mode;
+            calendar.entries = [
+                [12, 0, 13, 0],
+                [10, 0, 11, 30],
+                [11, 0, 11, 30],
+                [13, 0, 15, 0],
+                [9, 0, 9, 15],
+                [9, 30, 10, 30],
+            ].map(([h, m, end, minute], i) => ({
+                ...entry,
+                id: String(i),
+                time: { start: time(h, m), end: time(end, minute) },
+            }));
+            const root = calendar.shadowRoot!;
+            await waitUntil(() =>
+                root.querySelector('.time-group')?.textContent?.includes('6 events'),
+            );
+            await calendar.scrollToTime(time(9));
+            const slots = enableSlotActivation(calendar);
+            const events = track(calendar);
+            expect(slots.activate(date, time(9, 20))).to.equal(false); // minimum-size button
+            expect(slots.activate(date, time(11, 29))).to.equal(false);
+            expect(slots.activate(date, time(11, 30))).to.equal(true);
+            expect(slots.activate(date, time(11, 45))).to.equal(true);
+            expect(slots.activate(date, time(12))).to.equal(false);
+            expect(slots.activate(date, time(12, 30))).to.equal(false);
+            expect(slots.activate(date, time(13))).to.equal(false);
+            expect(slots.activate(date, time(15))).to.equal(true);
+            expect(events.map((e) => e.detail.time)).to.deep.equal([
+                time(11, 30),
+                time(11, 45),
+                time(15),
+            ]);
+            slots.dispose();
+        });
+    }
+
     it('does not activate the axis, a marker, or the area reserved by a density count', async () => {
         const { calendar, scroller, card } = await setup();
         calendar.timedEntryPresentation = 'marker';

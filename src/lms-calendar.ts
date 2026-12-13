@@ -652,6 +652,8 @@ export default class LMSCalendar extends LitElement {
             block-size: min(36rem, 65dvb);
         }
         .calendar-view.time-grid {
+            /* Contain even raised all-day cards and the now tick below the list. */
+            isolation: isolate;
             --_time-grid-overflow: visible;
             --_timeline-min-height: 5em;
             grid-area: 1 / 1;
@@ -943,10 +945,22 @@ export default class LMSCalendar extends LitElement {
         }
         .time-group-range {
             box-sizing: border-box;
-            border-inline-start: 1px dashed var(--separator-mid);
-            padding-inline-start: 3px;
+            pointer-events: none;
+        }
+        .time-group-range > span {
+            position: absolute;
+            inset-inline: 0;
+            border-inline-start: 4px solid currentColor;
+            background: color-mix(in srgb, currentColor 12%, transparent);
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        /* Don't let a pinned button cover a gap as the timeline scrolls. */
+        .time-group-range > span + span ~ button {
+            position: relative;
         }
         .time-group {
+            pointer-events: auto;
             position: sticky;
             inset-block-start: 0;
             inline-size: 100%;
@@ -2743,17 +2757,23 @@ export default class LMSCalendar extends LitElement {
     }
 
     private _timedGroup(entries: ExpandedCalendarEntry[], indices: number[], layout: LayoutResult) {
-        let first = 1440,
-            last = 0,
-            top = Infinity,
+        // Buckets are sorted by segment start. Merge the true occupied spans,
+        // not the minimum-height collision boxes that connect a dense group.
+        const busy: { start: number; end: number }[] = [];
+        let top = Infinity,
             bottom = 0;
         for (const index of indices) {
             const entry = entries[index];
-            first = Math.min(first, entryStartMinute(entry));
-            last = Math.max(last, entry.time!.end.hour * 60 + entry.time!.end.minute);
+            const start = entryStartMinute(entry);
+            const end = minutes(entry.time!.end);
+            const previous = busy.at(-1);
+            if (previous && start <= previous.end) previous.end = Math.max(previous.end, end);
+            else busy.push({ start, end });
             top = Math.min(top, layout.boxes[index].y);
             bottom = Math.max(bottom, layout.boxes[index].y + layout.boxes[index].height);
         }
+        const first = busy[0].start,
+            last = busy.at(-1)!.end;
         const date = entries[indices[0]].date.start;
         const time = {
             start: { hour: Math.floor(first / 60), minute: first % 60 },
@@ -2783,7 +2803,7 @@ export default class LMSCalendar extends LitElement {
                 revealId,
             );
         };
-        return { date, time, key, first, last, top, bottom, show };
+        return { date, time, key, first, last, top, bottom, show, busy };
     }
 
     private _renderDensityGroup(
@@ -2793,7 +2813,7 @@ export default class LMSCalendar extends LitElement {
         slot: string,
         inset: number,
     ): EntryRender {
-        const { date, time, key, first, last, top, bottom, show } = this._timedGroup(
+        const { date, time, key, first, last, top, bottom, show, busy } = this._timedGroup(
             entries,
             indices,
             layout,
@@ -2825,13 +2845,14 @@ export default class LMSCalendar extends LitElement {
             indices.every((index) => open.segmentIds.has(entries[index].segmentId));
         return {
             key: `density-${key}`,
-            template: html`<div class="time-group-range" slot=${slot} style=${style}>
-            <button type="button" class="time-group" data-density-key=${key} aria-label=${label}
-                aria-expanded=${expanded} aria-controls=${expanded ? 'timed-panel' : nothing}
+            template: html`<div class="time-group-range" slot=${slot} style=${style}
                 @click=${(event: Event) => {
                     if (expanded) return this._closeDensityList();
-                    return show(event.currentTarget as HTMLElement);
+                    return show((event.currentTarget as HTMLElement).querySelector('button')!);
                 }}>
+            ${busy.map(({ start, end }) => html`<span aria-hidden="true" style=${`top:calc(${start - first} * var(--minute-height));height:max(2px,calc(${end - start} * var(--minute-height)))`}></span>`)}
+            <button type="button" class="time-group" data-density-key=${key} aria-label=${label}
+                aria-expanded=${expanded} aria-controls=${expanded ? 'timed-panel' : nothing}>
                 <strong>${count}</strong>
                 <span class="group-meta" aria-hidden="true"><bdi>${range}</bdi></span>
             </button>

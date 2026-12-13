@@ -206,6 +206,105 @@ test('keeps phone titles and localized view names whole without squeezing touch 
     }
 });
 
+// Model a 320 × 404 embed below a host toolbar. Day uses the real draft
+// controllers; Month keeps its ordinary inline list.
+async function phoneSchedule(page: Page, mode: 'day' | 'month') {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(
+        story(
+            mode === 'day'
+                ? 'integrations-appointment-creation--empty-slots'
+                : 'calendar-viewport-matrix--month',
+        ),
+    );
+    const calendar = page.locator('lms-calendar');
+    await expect(
+        calendar.locator(mode === 'day' ? '.day-column' : 'lms-calendar-month').first(),
+    ).toBeVisible();
+    await calendar.evaluate(async (el: Calendar, view: 'day' | 'month') => {
+        el.style.cssText =
+            'position:fixed;inset:auto 0 0;width:100%;height:calc(100dvh - 164px);font:15px system-ui;z-index:1';
+        el.headerMode = 'external';
+        el.viewMode = view;
+        el.monthAgendaPresentation = 'full';
+        el.showNowIndicator = true;
+        const day = { year: 2026, month: 9, day: 2 };
+        el.activeDate = day;
+        // Let the host finish reflecting the new range before supplying its data.
+        await el.updateComplete;
+        await new Promise(requestAnimationFrame);
+        const date = { start: day, end: day };
+        const t = (m: number) => ({ hour: Math.floor(m / 60), minute: m % 60 });
+        const timed = (id: string, start: number, end: number): CalendarEntry => ({
+            id,
+            heading: id,
+            kind: 'timed',
+            date,
+            time: { start: t(start), end: t(end) },
+        });
+        el.entries = [
+            { id: 'Birthday', heading: 'Birthday', kind: 'all-day', date },
+            timed('School', 480, 510),
+            timed('Standup', 540, 555),
+            timed('Planning', 570, 630),
+            timed('Product', 600, 690),
+            timed('Check-in', 660, 690),
+            timed('Lunch', 720, 780),
+            timed('Deep work', 780, 900),
+            timed('Call', 900, 915),
+        ];
+        const show = document.createElement('button');
+        show.textContent = 'Show Lunch';
+        show.style.cssText = 'position:fixed;inset:0 auto auto 0;z-index:2';
+        show.onclick = () => void el.revealEntry('Lunch');
+        document.body.append(show);
+        await el.updateComplete;
+    }, mode);
+    return calendar;
+}
+
+test('distinguishes a free gap from busy bands and keeps a revealed row above all-day cards', async ({
+    page,
+}) => {
+    const calendar = await phoneSchedule(page, 'day');
+    const group = calendar.locator('.time-group');
+    await expect(group).toContainText('6 events');
+    const panel = calendar.locator('#timed-panel');
+    const dialog = page.getByRole('dialog', { name: 'New appointment' });
+    const column = calendar.locator('.timed-content');
+    const tapMinute = async (minute: number) => {
+        const box = (await column.boundingBox())!;
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + (minute * box.height) / 1440);
+    };
+    expect((await group.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Place the count below the midpoint so its list opens over the all-day band.
+    await calendar.evaluate((el: Calendar) => el.scrollToTime({ hour: 6, minute: 15 }));
+    await tapMinute(750);
+    await expect(panel).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show Lunch' }).tap();
+    const lunch = panel.locator('[data-event-id="Lunch"]');
+    await expect(lunch).toBeFocused();
+    await expect(lunch).toBeInViewport({ ratio: 0.99 });
+    // Hit-test where the all-day bar would otherwise intercept the panel header.
+    expect(
+        await calendar.evaluate((el: Calendar) => {
+            const root = el.shadowRoot!;
+            const box = root.querySelector('[data-event-id="Birthday"]')!.getBoundingClientRect();
+            return !!root
+                .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+                ?.closest('#timed-panel');
+        }),
+    ).toBe(true);
+    await panel.locator('.density-list-close').tap();
+    await expect(calendar.locator('[data-revealed],lms-menu[open]')).toHaveCount(0);
+    // Tap inside the 11:45 interval, clear of native touch rounding at the boundary.
+    await tapMinute(710);
+    await expect(dialog).toContainText('2026-09-02 at 11:45');
+});
+
 test('fits a complete touch week in Year before resorting to horizontal panning', async ({
     page,
 }, info) => {

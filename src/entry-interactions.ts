@@ -217,9 +217,9 @@ function columnFor(calendar: Calendar, signal: AbortSignal, date: CalendarDate) 
 }
 
 function isEmpty(column: HTMLElement, y: number, pointerY?: number) {
-    // A click can fall beside a marker or snap back into a card. Reserve
-    // the whole displayed interval of each card and disclosure, not just its text.
-    for (const item of column.querySelector('slot')!.assignedElements()) {
+    // A count spans collision boxes, not one continuous appointment. Check
+    // the actual button and busy bands, leaving the space between them free.
+    const overlaps = (item: Element) => {
         const { top, bottom } = item.getBoundingClientRect();
         // The late-night marker label can start above its duration mark.
         const start =
@@ -227,9 +227,16 @@ function isEmpty(column: HTMLElement, y: number, pointerY?: number) {
                 ? item.shadowRoot!.querySelector('.main')!.getBoundingClientRect().top
                 : top;
         // Allow subpixel layout rounding at shared endpoints.
-        if (
+        return (
             (y >= start - 0.05 && y < bottom - 0.05) ||
             (pointerY !== undefined && pointerY >= start && pointerY < bottom)
+        );
+    };
+    for (const item of column.querySelector('slot')!.assignedElements()) {
+        if (
+            item.matches('.time-group-range')
+                ? Array.from(item.children).some(overlaps)
+                : overlaps(item)
         )
             return false;
     }
