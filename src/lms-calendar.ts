@@ -5,6 +5,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import LMSCalendarContext from './components/Context.js';
+import { localMinute } from './components/CurrentDateController.js';
 import LMSCalendarDay from './components/Day.js';
 import LMSCalendarEntry, { generatedDisplayDates } from './components/Entry.js';
 import { downloadEntryIcs } from './components/entryExport.js';
@@ -27,6 +28,7 @@ import { entryStartMinute, prepareAgendaEntries } from './lib/agendaEntries.js';
 import { joinVisibleSpans, layoutAllDaySegments, type VisibleSpan } from './lib/allDayLayout.js';
 import './components/Year.js';
 import {
+    isValidCalendarTime,
     normalizeEntries,
     expandEntries,
     civilDateKey,
@@ -212,6 +214,22 @@ export default class LMSCalendar extends LitElement {
     @property({ type: Boolean, attribute: 'scroll-time-grid' })
     scrollTimeGrid = false;
 
+    /** One-shot wall-clock target for the first scrollable Day or Week. */
+    @property({ attribute: false })
+    initialScrollTime?: CalendarTime | 'now';
+
+    @property({ type: Boolean, attribute: 'show-now-indicator' })
+    showNowIndicator = false;
+
+    private _initialTimeSet = false;
+
+    private get _pendingTime() {
+        const time = this.initialScrollTime;
+        return !this._initialTimeSet && (time === 'now' || isValidCalendarTime(time))
+            ? time
+            : undefined;
+    }
+
     private _viewState = new ViewStateController(this);
     @state() private _compactMonth = false;
     @state() private _densityList?: DensityList;
@@ -385,7 +403,7 @@ export default class LMSCalendar extends LitElement {
     private _timeGridFont = 16;
     private _timeGridHost?: LMSCalendarDay | LMSCalendarWeek;
     private _timeAnchor?: number;
-    private _timeRestore?: Promise<void>;
+    private _timeRestore?: Promise<boolean>;
     private _timeRestoreGeneration = 0;
     private _resizeObserver?: ResizeObserver;
     private _containerFrame = 0;
@@ -1174,7 +1192,7 @@ export default class LMSCalendar extends LitElement {
             this._timeRestoreGeneration++;
             this._timeGridHost = view;
             this._timeRestore =
-                view && this._timeAnchor !== undefined
+                view && this._timeAnchor !== undefined && !this._pendingTime
                     ? this._restoreTimePosition(view, this._timeAnchor, this._timeRestoreGeneration)
                     : undefined;
         }
@@ -1188,9 +1206,19 @@ export default class LMSCalendar extends LitElement {
         return scroller && scale > 0 ? (scroller.scrollTop - inset) / scale : 0;
     }
 
+    /** Scroll a measured Day/Week timeline only. Later requests supersede earlier ones. */
+    public async scrollToTime(time: CalendarTime | 'now'): Promise<boolean> {
+        if (!this.isConnected || (time !== 'now' && !isValidCalendarTime(time))) return false;
+        const target = time === 'now' ? time : time.hour * 60 + time.minute;
+        await this.updateComplete;
+        const view = this._timeGridHost;
+        if (!view) return false;
+        return this._restoreTimePosition(view, target, ++this._timeRestoreGeneration);
+    }
+
     private async _restoreTimePosition(
         view: LMSCalendarDay | LMSCalendarWeek,
-        minute: number,
+        target: number | CalendarTime | 'now',
         generation: number,
     ) {
         await view.updateComplete;
@@ -1200,13 +1228,36 @@ export default class LMSCalendar extends LitElement {
             generation !== this._timeRestoreGeneration ||
             view !== this._timeGridHost
         )
-            return;
+            return false;
+        return this._positionTimeline(view, target);
+    }
+
+    private _positionTimeline(
+        view: LMSCalendarDay | LMSCalendarWeek,
+        target: number | CalendarTime | 'now',
+    ) {
         const scroller = view.shadowRoot?.querySelector<HTMLElement>('.timeline');
         const scale = parseFloat(getComputedStyle(view).getPropertyValue('--minute-height'));
-        if (scroller && scale > 0) {
-            const inset = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
-            scroller.scrollTop = Math.round(inset + minute * scale);
-        }
+        // A changing card tail can momentarily overflow a fitted day before resize settles.
+        if (
+            !scroller?.clientHeight ||
+            !(scale > 0) ||
+            scroller.scrollHeight <= scroller.clientHeight ||
+            (!view.scrollTimeGrid && measureTimeGrid(scroller).fit)
+        )
+            return false;
+        const minute =
+            typeof target === 'number'
+                ? target
+                : target === 'now'
+                  ? localMinute(new Date())
+                  : target.hour * 60 + target.minute;
+        const inset = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+        scroller.scrollTop = Math.round(
+            inset + minute * scale - (target === 'now' ? scroller.clientHeight / 2 : 0),
+        );
+        this._initialTimeSet = true;
+        return true;
     }
 
     private _handleTimeGridResize({ currentTarget }: Event) {
@@ -1216,6 +1267,8 @@ export default class LMSCalendar extends LitElement {
 
     private _readTimeGridGeometry(view: LMSCalendarDay | LMSCalendarWeek) {
         if (!this.isConnected || view !== this._timeGridHost) return;
+        const initial = this._pendingTime;
+        if (initial) this._positionTimeline(view, initial);
         const scale = parseFloat(getComputedStyle(view).getPropertyValue('--minute-height'));
         const control = this.shadowRoot?.querySelector<HTMLElement>(
             'lms-calendar-entry[slot^="timed"]',
@@ -1729,6 +1782,7 @@ export default class LMSCalendar extends LitElement {
                                           @clear-other-selections=${this._handleClearOtherSelections}
                                           @time-grid-resize=${this._handleTimeGridResize}
                                           .scrollTimeGrid=${scrollTimeGrid}
+                                          .showNowIndicator=${this.showNowIndicator}
                                           .activeDate=${currentActiveDate}
                                           .allDayRowCount=${result.allDayRowCount}
                                           .allDaySummary=${result.allDaySummary}
@@ -1754,6 +1808,7 @@ export default class LMSCalendar extends LitElement {
                                           @clear-other-selections=${this._handleClearOtherSelections}
                                           @time-grid-resize=${this._handleTimeGridResize}
                                           .scrollTimeGrid=${scrollTimeGrid}
+                                          .showNowIndicator=${this.showNowIndicator}
                                           .allDayRowCount=${result.allDayRowCount}
                                           .activeDate=${currentActiveDate}
                                           .firstDayOfWeek=${this.firstDayOfWeek}

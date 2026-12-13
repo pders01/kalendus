@@ -12,6 +12,7 @@ import { CurrentDateController } from './CurrentDateController.js';
 import {
     TimeGridSizingController,
     assignLegacyAllDayRows,
+    renderNowIndicator,
     renderTimeLabels,
     timeGridStyles,
 } from './TimeGridSizingController.js';
@@ -31,6 +32,9 @@ export default class Week extends LitElement {
 
     @property({ type: Boolean, attribute: 'scroll-time-grid' })
     scrollTimeGrid = false;
+
+    @property({ attribute: false })
+    showNowIndicator = false;
 
     @property({ attribute: false })
     allDaySummary = false;
@@ -451,6 +455,7 @@ export default class Week extends LitElement {
                     ${datesToRender.map(
                         (date) => html`
                             <div class="day-column">
+                                ${this.showNowIndicator && this._isCurrentDate(date) ? renderNowIndicator(this._today.date) : nothing}
                                 <slot
                                     name=${timedSlotName(date)}
                                 ></slot>

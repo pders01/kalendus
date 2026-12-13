@@ -10,6 +10,7 @@ import { CurrentDateController } from './CurrentDateController.js';
 import {
     TimeGridSizingController,
     assignLegacyAllDayRows,
+    renderNowIndicator,
     renderTimeLabels,
     timeGridStyles,
 } from './TimeGridSizingController.js';
@@ -26,6 +27,9 @@ export default class Day extends LitElement {
 
     @property({ type: Boolean, attribute: 'scroll-time-grid' })
     scrollTimeGrid = false;
+
+    @property({ attribute: false })
+    showNowIndicator = false;
 
     @property({ type: String })
     locale = 'en';
@@ -228,6 +232,7 @@ export default class Day extends LitElement {
                 >
                     ${renderTimeLabels(this.locale)}
                     <div class="timed-content">
+                        ${this.showNowIndicator && this._isCurrentDate() ? renderNowIndicator(this._today.date) : nothing}
                         <slot name="timed"></slot>
                     </div>
                 </div>

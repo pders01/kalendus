@@ -404,18 +404,21 @@ window.smoke = { calendar, states, localeResults, localeErrors, registered: cale
                 const external = await calendar.evaluate(async (element) => {
                     const initial = element.rangeTitle;
                     element.headerMode = 'external';
+                    element.scrollTimeGrid = true;
                     element.navigate('next');
                     await element.updateComplete;
                     return {
                         initial,
                         title: element.rangeTitle,
                         start: element.visibleRange.start,
+                        positioned: await element.scrollToTime({ hour: 9, minute: 30 }),
                     };
                 });
                 assert.ok(
                     external.initial && external.title && external.initial !== external.title,
                 );
                 assert.equal(external.start, '2026-11-18');
+                assert.equal(external.positioned, true);
                 assert.equal(await calendar.locator('lms-calendar-header').count(), 0);
 
                 await page.goto(`${url}quick-start.html`);
@@ -558,6 +561,9 @@ calendar.entries = entries;
 calendar.viewMode = view;
 calendar.headerMode = 'external';
 calendar.navigate('next');
+calendar.initialScrollTime = { hour: 8, minute: 30 };
+calendar.showNowIndicator = true;
+const positioned: Promise<boolean> = calendar.scrollToTime('now');
 calendar.activeDate = { year: 2026, month: 3, day: 8 };
 calendar.addEventListener('calendar-state-change', event => {
     const state: CalendarState = event.detail;

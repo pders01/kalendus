@@ -28,6 +28,13 @@ const header = (el: Calendar) => el.shadowRoot!.querySelector('lms-calendar-head
 const title = (el: Calendar) =>
     header(el).querySelector('.view-detail.active')!.textContent!.trim();
 const grid = (el: Calendar) => el.shadowRoot!.querySelector('lms-calendar-day, lms-calendar-week')!;
+const timeline = (el: Calendar) => grid(el).shadowRoot!.querySelector<HTMLElement>('.timeline')!;
+function timeTop(el: Calendar, minute: number) {
+    return (
+        parseFloat(getComputedStyle(timeline(el)).paddingTop) +
+        minute * parseFloat(getComputedStyle(grid(el)).getPropertyValue('--minute-height'))
+    );
+}
 
 describe('Host-owned toolbar', () => {
     it('reclaims the toolbar space while retaining the named region, live status and Week controls', async () => {
@@ -149,6 +156,123 @@ describe('Host-owned toolbar', () => {
 });
 
 describe('Positioning and inspection', () => {
+    for (const mode of ['day', 'week'] as const) {
+        it(`positions ${mode} once after layout and respects manual scrolling across refresh`, async () => {
+            const el =
+                await fixture<Calendar>(html`<lms-calendar style="width:900px;height:420px;display:none"
+                .activeDate=${date} .initialScrollTime=${{ hour: 9, minute: 15 }} scroll-time-grid
+                view-mode=${mode} header-mode="external"></lms-calendar>`);
+            await el.localeReady;
+            el.style.display = 'block';
+            await waitUntil(() => Math.abs(timeline(el).scrollTop - timeTop(el, 555)) <= 1);
+            const scroll = timeline(el);
+            scroll.scrollTop = 100;
+            el.entries = [appointment];
+            await el.updateComplete;
+            await nextFrame();
+            expect(scroll.scrollTop).to.be.closeTo(100, 1);
+            expect(await el.scrollToTime({ hour: 24, minute: 0 })).to.equal(false);
+            expect(scroll.scrollTop).to.be.closeTo(100, 1);
+            expect(await el.scrollToTime({ hour: 11, minute: 25 })).to.equal(true);
+            expect(scroll.scrollTop).to.be.closeTo(timeTop(el, 685), 1);
+            expect(await el.scrollToTime({ hour: 23, minute: 59 })).to.equal(true);
+            expect(scroll.scrollTop).to.be.closeTo(scroll.scrollHeight - scroll.clientHeight, 1);
+            el.viewMode = 'month';
+            expect(await el.scrollToTime('now')).to.equal(false);
+        });
+    }
+
+    it('captures the requested wall time before waiting for layout', async () => {
+        const el = await make('day');
+        el.scrollTimeGrid = true;
+        const target = { hour: 9, minute: 15 };
+        const positioned = el.scrollToTime(target);
+        target.hour = 21;
+        target.minute = 45;
+        expect(await positioned).to.equal(true);
+        expect(timeline(el).scrollTop).to.be.closeTo(timeTop(el, 555), 1);
+    });
+
+    it('keeps the now line below card text and marks the leading edge above the card', async () => {
+        const el = await make('day');
+        el.navigate('today');
+        const today = el.activeDate;
+        el.entries = [{ ...appointment, date: { start: today, end: today } }];
+        el.showNowIndicator = true;
+        await el.updateComplete;
+        const line = timeline(el).querySelector<HTMLElement>('.now-indicator')!;
+        const card = el.shadowRoot!.querySelector('lms-calendar-entry')!;
+        const layer = Number(getComputedStyle(card).zIndex);
+        const stroke = getComputedStyle(line);
+        const tick = getComputedStyle(line, '::before');
+        // With no stacking context of its own the stroke can sit behind the
+        // opaque card while the narrow tick remains visible above the rail.
+        expect(stroke.zIndex).to.equal('auto');
+        expect(parseFloat(stroke.borderBlockStartWidth)).to.be.greaterThan(0);
+        expect(Number(tick.zIndex)).to.be.greaterThan(layer);
+        expect(parseFloat(tick.inlineSize)).to.be.within(
+            1,
+            parseFloat(getComputedStyle(card, '::before').width),
+        );
+        expect(tick.pointerEvents).to.equal('none');
+    });
+
+    it('waits for the first scrollable grid, does not reapply across views and lets the last command win', async () => {
+        const el = await make('month');
+        el.initialScrollTime = { hour: 8, minute: 0 };
+        el.style.height = '1100px';
+        el.viewMode = 'day';
+        expect(await el.scrollToTime('now')).to.equal(false);
+        el.scrollTimeGrid = true;
+        await waitUntil(() => Math.abs(timeline(el).scrollTop - timeTop(el, 480)) <= 1);
+        expect(
+            await Promise.all([el.scrollToTime('now'), el.scrollToTime({ hour: 6, minute: 0 })]),
+        ).to.deep.equal([false, true]);
+        el.viewMode = 'week';
+        await el.updateComplete;
+        await waitUntil(() => Math.abs(timeline(el).scrollTop - timeTop(el, 360)) <= 2);
+    });
+
+    it('draws a non-interactive local now line only in today’s column and centers now within scroll limits', async () => {
+        const el = await make('week');
+        el.navigate('today');
+        el.scrollTimeGrid = true;
+        await el.updateComplete;
+        const line = () => grid(el).shadowRoot!.querySelector<HTMLElement>('.now-indicator');
+        expect(line()).to.equal(null);
+        el.showNowIndicator = true;
+        expect(await el.scrollToTime('now')).to.equal(true);
+        const scroll = timeline(el);
+        const now = new Date();
+        const minute = now.getHours() * 60 + now.getMinutes();
+        const y = timeTop(el, minute);
+        expect(scroll.scrollTop).to.be.closeTo(
+            Math.max(
+                0,
+                Math.min(scroll.scrollHeight - scroll.clientHeight, y - scroll.clientHeight / 2),
+            ),
+            2,
+        );
+        expect(
+            line()!.getBoundingClientRect().top -
+                scroll.getBoundingClientRect().top +
+                scroll.scrollTop,
+        ).to.be.closeTo(y, 2);
+        expect(line()!.getAttribute('aria-hidden')).to.equal('true');
+        expect(getComputedStyle(line()!).pointerEvents).to.equal('none');
+        expect(scroll.querySelectorAll('.now-indicator')).to.have.length(1);
+        el.navigate('next');
+        await el.updateComplete;
+        expect(line()).to.equal(null);
+        el.navigate('today');
+        el.viewMode = 'day';
+        await el.updateComplete;
+        expect(line()).to.exist;
+        el.showNowIndicator = false;
+        await el.updateComplete;
+        expect(line()).to.equal(null);
+    });
+
     for (const surface of ['card', 'list', 'accordion'] as const) {
         it(`anchors cancelable click and keyboard activation to the ${surface} invoker`, async () => {
             const el = await make(surface === 'card' ? 'day' : 'month', 400);

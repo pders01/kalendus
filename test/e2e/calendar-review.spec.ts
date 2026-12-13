@@ -16,6 +16,49 @@ async function capture(page: Page, info: TestInfo, name: string) {
     await page.screenshot({ path: info.outputPath(`${name}.png`), animations: 'disabled' });
 }
 
+test('pages, inspects and jumps to now with the host toolbar', async ({ page }) => {
+    await page.goto(story('integrations-staff-schedule--external-toolbar'));
+    const controls = page.getByRole('toolbar', { name: 'Schedule controls' });
+    const button = (name: string) => controls.getByRole('button', { name, exact: true });
+    const calendar = page.locator('lms-calendar');
+    const period = page.locator('example-staff-schedule header h3');
+    await expect(button('Week')).toHaveAttribute('aria-pressed', 'true');
+    await expect(calendar.locator('lms-calendar-header')).toHaveCount(0);
+    await expect(period).not.toBeEmpty();
+    const initial = await period.innerText();
+    await button('Previous').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(button('Today')).toBeFocused();
+    await button('Next').click();
+    await expect(period).not.toHaveText(initial);
+    await button('Previous').click();
+    await expect(period).toHaveText(initial);
+    const card = calendar.getByRole('button', { name: /^Opening rounds/ });
+    await expect(card).toBeInViewport();
+    await card.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Opening rounds' });
+    await expect(dialog).toBeVisible();
+    await expect(calendar.locator('lms-menu[open]')).toHaveCount(0);
+    const trigger = (await card.boundingBox())!;
+    expect((await dialog.boundingBox())!.y).toBeCloseTo(trigger.y + trigger.height + 12, 0);
+    // The trigger snapshot is no longer useful after a resize. The host must
+    // keep the dialog and its keyboard dismissal reachable at phone width.
+    await page.setViewportSize({ width: 360, height: 640 });
+    await expect(dialog).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(card).toBeFocused();
+    expect(
+        await controls.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await button('Month').click();
+    await expect(button('Month')).toHaveAttribute('aria-pressed', 'true');
+    await button('Now').click();
+    await expect(button('Day')).toHaveAttribute('aria-pressed', 'true');
+    await expect(calendar.locator('.now-indicator')).toBeInViewport();
+});
+
 test('opens Mobile View inside the configured phone canvas', async ({ page }) => {
     // Leave enough room for the Storybook toolbar and addon panel.
     await page.setViewportSize({ width: 1400, height: 1200 });

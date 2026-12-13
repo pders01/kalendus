@@ -121,6 +121,7 @@ without fading text or exposing cards underneath. Check contrast with your palet
 | `--entry-timed-tint` | No tint | Accent percentage, mixed separately on each timed card or marker label |
 | `--entry-resize-grip-width` | `24px` | Centered grip width cap, also limited to 36% of the card |
 | `--entry-resize-grip-color` | `currentColor` | Grip stroke |
+| `--now-indicator-color` | `var(--primary-color)` | Today's line when `showNowIndicator` is enabled |
 
 Grips require [opt-in entry interactions](./events.md#entry-change-requests-opt-in).
 Only the painted strokes change, not the area that accepts a resize.

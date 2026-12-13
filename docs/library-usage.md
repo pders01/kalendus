@@ -226,6 +226,24 @@ for (const button of document.querySelectorAll('#paging button')) {
 - Read-only `rangeTitle` is empty before the first render. It reflects the committed display period, not the fetch interval. Month ignores spillover, accordion Agenda shows a single date, and condensed Week retains the full-week title and its own visible-column controls. Use the event's `detail.range` for loading. Locale-only changes refresh the heading via `locale-ready` without an extra navigation event.
 - Give the surrounding section a visible name, label the controls, and keep keyboard focus on the initiating button. For view buttons, update `aria-pressed` from the committed view. The calendar retains its own named region and polite range announcement; don't add a second live region.
 
+### Timeline positioning (unreleased)
+
+In a source build after 0.14.0, assign `calendar.initialScrollTime = { hour: 9, minute: 30 }`
+or `'now'` before the first scrollable Day/Week layout. This property has no HTML
+attribute. It is applied once, not on data refresh, resizing or each navigation.
+Set `scrollTimeGrid = true` if you want detail scale even when 24 hours would fit.
+
+Use `await calendar.scrollToTime({ hour: 13, minute: 15 })` for later jumps. A civil
+time (00:00–23:59) aligns to the top; `'now'` centers the host's local wall-clock
+minute. Both clamp at the scroll limits. The promise resolves to `true` when the
+target was applied and `false` for invalid input, a superseded request, or no
+measured scrollable timeline. A successful explicit jump supersedes initialization.
+Neither command changes the date or scrolls the outer page.
+
+`showNowIndicator` (boolean attribute `show-now-indicator`, off by default)
+draws a line in today's visible column. It uses the same local clock, updates each
+minute and does not follow the line by scrolling. See [timed styling](./css-tokens.md#timed-integration-tokens-unreleased).
+
 ### Methods and getters
 
 - **`visibleRange`** (read-only): after the first render, the last committed `{ start, end }`, half-open `[start, end)`. Includes Month grid spillover and the actual condensed-week columns, clipped to the supported civil era. Day and Month's opt-in Agenda cover one day; Year covers the active year. These are civil dates, normally `YYYY-MM-DD`, not UTC timestamps. The exclusive end alone may be `10000-01-01`; handle it explicitly or compare parsed civil dates, not unqualified string order.

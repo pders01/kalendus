@@ -10,7 +10,7 @@ section: Help & releases
 
 ## Unreleased
 
-- [External toolbar](./library-usage.md#external-toolbar-unreleased): opt out of the header, page with `navigate()`, read the committed `rangeTitle`.
+- [External toolbar and timeline positioning](./library-usage.md#external-toolbar-unreleased): opt out of the header, page with `navigate()`, read the committed `rangeTitle`, jump to a wall-clock time or display a local now line.
 - [Entry activation](./events.md#entry-activate) includes an optional viewport anchor. [Timed styling](./css-tokens.md#timed-integration-tokens-unreleased) supports per-entry tint and compact resize grips. Existing resize targets are unchanged.
 
 ## 0.14.0

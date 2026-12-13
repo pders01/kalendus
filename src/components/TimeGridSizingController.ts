@@ -1,6 +1,11 @@
 import { css, html, type LitElement, type ReactiveController, type TemplateResult } from 'lit';
 
 import { formatLocalizedTime } from '../lib/localization.js';
+import { localMinute } from './CurrentDateController.js';
+
+export function renderNowIndicator(now: Date) {
+    return html`<div aria-hidden="true" class="now-indicator" style="inset-block-start:calc(${localMinute(now)} * var(--minute-height))"></div>`;
+}
 
 export const timeGridStyles = css`
     .timeline {
@@ -95,6 +100,25 @@ export const timeGridStyles = css`
     .day-column {
         position: relative;
         block-size: var(--day-total-height);
+    }
+
+    .now-indicator {
+        position: absolute;
+        inset-inline: 0;
+        color: var(--now-indicator-color, var(--primary-color));
+        border-block-start: 2px solid;
+        pointer-events: none;
+    }
+    /* Leave labels unobscured. Only a short tick over the accent rail is raised. */
+    .now-indicator::before {
+        content: '';
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block-start: -5px;
+        block-size: 8px;
+        inline-size: 4px;
+        background: currentColor;
+        z-index: 10000;
     }
 
     .time-labels {
