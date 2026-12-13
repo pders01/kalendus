@@ -8,7 +8,7 @@ section: Contribute
 
 # Rendering Pipeline
 
-This guide follows the current source from raw entries to positioned DOM elements. For the implementation shipped in 0.14.0, see the [tagged source](https://github.com/pders01/kalendus/tree/v0.14.0). The source modules are authoritative for formulas and constants; the helpers below are not package exports. See [Library Usage](./library-usage.md) for public contracts.
+This guide follows the current source from raw entries to positioned DOM elements. For the implementation shipped in 0.15.0, see the [tagged source](https://github.com/pders01/kalendus/tree/v0.15.0). The source modules are authoritative for formulas and constants; the helpers below are not package exports. See [Library Usage](./library-usage.md) for public contracts.
 
 ## Overview
 

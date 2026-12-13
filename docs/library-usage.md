@@ -10,10 +10,10 @@ section: Get started
 
 `@jpahd/kalendus` provides the `<lms-calendar>` custom element as ESM, with TypeScript declarations and a custom elements manifest. Import the package once to register the element; keep this side-effect import in your bundle.
 
-The install below uses the published **0.14.0** package. Features marked **0.15.0** require the [release candidate](./release-notes.md#0150). Install the calendar and its only runtime peer, `lit`, then run the quick start in a bundled browser entry point:
+This guide covers the published **0.15.0** package. See the [release notes](./release-notes.md#0150) for upgrade instructions. Install the calendar and its only runtime peer, `lit`, then run the quick start in a bundled browser entry point:
 
 ```sh
-bun add @jpahd/kalendus@0.14.0 'lit@^3.0.0'
+bun add @jpahd/kalendus@0.15.0 'lit@^3.0.0'
 ```
 
 ```ts
@@ -373,6 +373,6 @@ The inspector is **non-modal**, using a top-layer popover where supported and a 
 - Prefer public properties and real controls in tests over dispatching fabricated internal events. `updateComplete` waits for the root, not its entire descendant tree; await `localeReady` for locale settlement and appropriate frames/child updates for layout.
 - Filter remote data by the canonical visible range rather than sending an entire database. Assign immutable arrays after refresh.
 - Optional backend (source workspace or local tarball, not in the public registry): [API Server Guide](./api-server.md) and [server README](https://github.com/pders01/kalendus/blob/main/server/README.md) cover private authorization, exact-origin CORS, inclusive server queries, and the committed-state adapter.
-- Optional native source integration: [Expo bridge](https://github.com/pders01/kalendus/blob/main/expo-bridge/README.md) covers the IIFE/inline build, bridge checks, and separate Expo typecheck and device verification. The candidate's protocol v2 requires regenerating the inline shell and updating the copied wrapper together. Do not use the development shell as a standalone Metro HTML asset.
+- Optional native source integration: [Expo bridge](https://github.com/pders01/kalendus/blob/main/expo-bridge/README.md) covers the IIFE/inline build, bridge checks, and separate Expo typecheck and device verification. For protocol v2, regenerate the inline shell and update the copied wrapper together. Do not use the development shell as a standalone Metro HTML asset.
 
 For missing entries, locale loading or layout issues, see [Troubleshooting](./troubleshooting.md).
