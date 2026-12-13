@@ -1,6 +1,6 @@
 # Kalendus API server
 
-Optional Hono/SQLite server and browser/Lit adapters. **`@jpahd/kalendus-server` is not published on npm.** Use the `server/` workspace in this checkout or install a tarball built from it. The synchronized calendar example builds both workspace packages from the same checkout. For the source matching the published 0.15.0 calendar, use the [v0.15.0 tag](https://github.com/pders01/kalendus/tree/v0.15.0).
+Optional Hono/SQLite server and browser/Lit adapters. **`@jpahd/kalendus-server` is not published on npm.** Use the `server/` workspace in this checkout or install a tarball built from it. The synchronized calendar example builds both workspace packages from the same checkout. For the source matching the published 0.15.1 calendar, use the [v0.15.1 tag](https://github.com/pders01/kalendus/tree/v0.15.1).
 
 ## Breaking stabilization defaults
 

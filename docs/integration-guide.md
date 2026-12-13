@@ -8,7 +8,7 @@ section: Integrate
 
 # Integration Guide
 
-These recipes use the published **0.15.0** calendar. Follow [Library Usage](./library-usage.md) for the npm install, and use the same version for the calendar and its assets. The optional server and Expo bridge are separate source integrations; see their setup below.
+These recipes use the published **0.15.1** calendar. Follow [Library Usage](./library-usage.md) for the npm install, and use the same version for the calendar and its assets. The optional server and Expo bridge are separate source integrations; see their setup below.
 
 ## Vanilla JS / HTML
 

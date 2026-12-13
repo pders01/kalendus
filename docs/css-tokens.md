@@ -8,7 +8,7 @@ section: Reference
 
 # CSS Custom Properties Reference
 
-These are supported overrides for **0.15.0**, with defaults for the neutral calendar. A custom property found in source or in a theme file is not necessarily used by the current calendar.
+These are supported overrides for **0.15.1**, with defaults for the neutral calendar. A custom property found in source or in a theme file is not necessarily used by the current calendar.
 
 Set overrides on `<lms-calendar>` after any [built-in theme](./theming.md). Custom properties inherit into the shadow tree, but defaults declared on the host can override values inherited from an ancestor. This example uses system colors for both light and dark schemes:
 

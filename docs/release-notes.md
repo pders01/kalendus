@@ -10,6 +10,8 @@ section: Help & releases
 
 ## 0.15.1
 
+Published on npm as [`@jpahd/kalendus@0.15.1`](https://www.npmjs.com/package/@jpahd/kalendus/v/0.15.1). The [v0.15.1 source tag](https://github.com/pders01/kalendus/tree/v0.15.1) identifies the tested release commit. The optional server and Expo bridge remain source integrations.
+
 ### Upgrading from 0.15.0
 
 No application changes are required. Lit `^3.0.0` remains the only runtime peer. If you use the optional interaction controllers, update them together with the calendar so both agree on which slots are free.
