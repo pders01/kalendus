@@ -127,6 +127,38 @@ calendar.addEventListener('slot-activate', (event) => {
 
 Wait for the grid to render after changing views. Invalid inputs, unavailable columns, loading/error states, an open density panel and disconnected or disposed calendars do not activate. Enable once per instance and call `dispose()` before enabling again.
 
+## Single-day time range selection (unreleased)
+
+Use `enableTimeRangeSelection` to propose both endpoints of a new appointment in Day or Week. Enable it independently or alongside slot activation and entry editing. The optional module never adds an entry, opens an editor or checks booking conflicts.
+
+```ts
+import '@jpahd/kalendus';
+import { enableTimeRangeSelection, type TimeRangeSelection } from '@jpahd/kalendus/entry-interactions';
+
+const calendar = document.querySelector('lms-calendar')!;
+const ranges = enableTimeRangeSelection(calendar, { snapMinutes: 15 });
+calendar.addEventListener('time-range-select', ({ detail }) => {
+    const { date, time, anchorRect, source }: TimeRangeSelection = detail;
+    // Review the interval and open your own editor.
+    console.log(date, time.start, time.end, anchorRect.top, source);
+});
+
+// Call from a labeled form with the user's exact times:
+function selectRange() {
+    return ranges.select(calendar.activeDate, {
+        start: { hour: 9, minute: 5 },
+        end: { hour: 10, minute: 20 },
+    });
+}
+// On teardown, call ranges.dispose() and remove your event listener.
+```
+
+- **Mouse or pen:** start on unoccupied timeline background and drag vertically at least 5 CSS pixels. Drag up or down; both endpoints round to the nearest boundary measured from civil midnight. If they round together, the interval containing the press is selected. `snapMinutes` accepts integers 1–1440 (default 15); the last interval ends at 24:00. Hold near a vertical edge to scroll. Release inside the original day column to confirm.
+- **Cancel:** press Escape, return to the press, or release outside the column. Pointer cancellation, loss of capture, window blur, navigation, replacing `.entries`, disconnecting or disposing the controller also discard the preview. Neither a completed nor a canceled drag activates a slot.
+- **Keyboard, touch and assistive technology:** provide labeled date, start and end controls. Touch keeps native scrolling; clicks and taps only activate starts if you separately enable slot activation. See **Integrations → Appointment creation → Empty Slots** for both interactions and a native form. A time input returns `00:00`, not `24:00`; explicitly explain any conversion to end-of-day.
+- **Exact times:** `ranges.select(date, { start, end })` returns `true` if it emitted a selection with `source: 'api'`. It requires a rendered date, a valid start and a strictly later end on that date. Only the exclusive end can be `{ hour: 24, minute: 0 }`. Invalid or unavailable selections return `false`. No snapping, navigation, scrolling or focus change occurs.
+- **Payload:** one bubbling, composed, noncancelable `time-range-select` carries a civil `date`, ordered `time.start` and `time.end`, `source` (`'pointer'` or `'api'`) and a viewport-relative `anchorRect` snapshot of the entire band, potentially partly or fully offscreen. A range may overlap appointments. The host decides availability, permissions, time zones, multi-day edits and persistence.
+
 ## Entry change requests (opt-in)
 
 Import `enableEntryInteractions` from `@jpahd/kalendus/entry-interactions` to opt in per calendar. The main entry point and standalone IIFE do not enable editing. On desktop, drag the body of an explicit timed card to move it or drag its marked top or bottom edge to resize a real endpoint. Week supports edits across rendered day columns. A valid drop emits one typed, bubbling and composed `entry-change-request`. Escape, a drop outside the grid, an invalid or unchanged schedule, or replacing the source entries during the drag emits nothing.

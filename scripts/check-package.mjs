@@ -231,6 +231,17 @@ calendar.monthAgendaPresentation = 'accordion';
 calendar.style.cssText = 'width: 390px; height: 750px';
 document.body.append(calendar);
 window.smoke = { calendar, states, localeResults, localeErrors, registered: calendar instanceof Calendar,
+    async pickRange() {
+        const { ranges, selectRange } = await import('./documented-ranges.ts');
+        let range;
+        calendar.addEventListener('time-range-select', ({ detail }) => { range = detail; }, { once: true });
+        const sent = selectRange();
+        ranges.dispose();
+        return sent && range?.source === 'api' && range.date.day === 18 &&
+            range.time.start.hour === 9 && range.time.start.minute === 5 &&
+            range.time.end.hour === 10 && range.time.end.minute === 20 &&
+            range.anchorRect instanceof DOMRectReadOnly && range.anchorRect.height > 0 && !selectRange();
+    },
     async pickSlot() {
         const { slots } = await import('./documented-slots.ts');
         let selected;
@@ -442,6 +453,11 @@ window.smoke = { calendar, states, localeResults, localeErrors, registered: cale
                     true,
                     'Expected the packed slot controller to dispatch the exact form time',
                 );
+                assert.equal(
+                    await page.evaluate(() => window.smoke.pickRange()),
+                    true,
+                    'Expected the packed range controller to dispatch exact form endpoints',
+                );
                 assert.equal(await calendar.locator('lms-calendar-header').count(), 0);
 
                 await page.goto(`${url}quick-start.html`);
@@ -569,6 +585,10 @@ try {
         docsExample('docs/library-usage.md', '### Reveal an entry by ID (unreleased)', 'ts'),
     );
     writeFileSync(
+        join(consumer, 'documented-ranges.ts'),
+        `${docsExample('docs/events.md', '## Single-day time range selection (unreleased)', 'ts')}\nexport { ranges, selectRange };\n`,
+    );
+    writeFileSync(
         join(consumer, 'documented-slots.ts'),
         `${docsExample('docs/events.md', '## Empty slot activation (unreleased)', 'ts')}\nexport { slots };\n`,
     );
@@ -639,6 +659,7 @@ edits.dispose();
                     'reveal.ts',
                     'documented-edits.ts',
                     'documented-slots.ts',
+                    'documented-ranges.ts',
                 ],
             }),
         );

@@ -4,6 +4,8 @@ import { resetMouse, sendKeys, sendMouse, setViewport } from '@web/test-runner-c
 import {
     enableEntryInteractions,
     enableSlotActivation,
+    enableTimeRangeSelection,
+    type TimeRangeSelection,
     type SlotActivation,
     type EntryChangeRequest,
     type EntryInteractions,
@@ -269,6 +271,245 @@ describe('opt-in empty slot activation', () => {
         expect(events.length).to.equal(0);
         slots.dispose();
     });
+});
+
+describe('opt-in single-day time ranges', () => {
+    before(async () => setViewport({ width: 1100, height: 700 }));
+    const controllers: { dispose(): void }[] = [];
+    afterEach(async () => {
+        controllers.splice(0).forEach((controller) => controller.dispose());
+        await resetMouse();
+    });
+
+    async function ranges(mode: 'day' | 'week' = 'day', snapMinutes = 15) {
+        const context = await setup(mode, mode === 'week' ? 'rtl' : 'ltr');
+        const { calendar, scroller } = context;
+        if (mode === 'week') calendar.style.width = '570px';
+        calendar.scrollTimeGrid = true;
+        for (let i = 0; i < 5; i++) await nextFrame();
+        await calendar.scrollToTime(time(10));
+        const columns = scroller.querySelectorAll<HTMLElement>('.day-column, .timed-content');
+        const column = columns[mode === 'week' ? 1 : 0];
+        const selections: TimeRangeSelection[] = [];
+        const clicks: SlotActivation[] = [];
+        calendar.parentElement!.addEventListener('time-range-select', (event) => {
+            expect(event.bubbles && event.composed && !event.cancelable).to.equal(true);
+            selections.push(event.detail);
+        });
+        calendar.addEventListener('slot-activate', (event) => clicks.push(event.detail));
+        const selection = enableTimeRangeSelection(calendar, { snapMinutes });
+        controllers.push(
+            selection,
+            enableSlotActivation(calendar),
+            enableEntryInteractions(calendar),
+        );
+        const at = (minute: number, target = column): [number, number] => {
+            const rect = target.getBoundingClientRect();
+            return [
+                Math.round(rect.left + rect.width / 2),
+                Math.round(rect.top + (minute * rect.height) / 1440),
+            ];
+        };
+        const preview = () => scroller.querySelector<HTMLElement>('[data-kalendus-range-preview]');
+        return { ...context, selection, column, columns, clicks, selections, at, preview };
+    }
+
+    for (const mode of ['day', 'week'] as const) {
+        it(`previews and selects a snapped ${mode} range once in either direction, without swallowing clicks`, async () => {
+            const { calendar, column, selections, clicks, requests, preview, at } =
+                await ranges(mode);
+            const before = calendar.entries;
+            const rect = column.getBoundingClientRect();
+            const scale = rect.height / 1440;
+            for (const [from, to] of [
+                [663, 734],
+                [734, 663],
+            ]) {
+                await pointerAt(at(from));
+                await press();
+                await pointerAt(at(to));
+                await waitUntil(preview);
+                const band = preview()!.getBoundingClientRect();
+                expect(band.top).to.be.closeTo(rect.top + 660 * scale, 0.1);
+                expect(band.height).to.be.closeTo(75 * scale, 0.1);
+                expect(preview()!.textContent).to.include('11:00');
+                expect(preview()!.getAttribute('aria-hidden')).to.equal('true');
+                const count = selections.length;
+                await release();
+                expect(preview()).not.to.exist;
+                expect(selections.length).to.equal(count + 1);
+                const selected = selections[count];
+                expect(selected.date).to.deep.equal(date);
+                expect(selected.time).to.deep.equal({ start: time(11), end: time(12, 15) });
+                expect(selected.source).to.equal('pointer');
+                expect(selected.anchorRect.left).to.be.closeTo(rect.left, 0.1);
+                expect(selected.anchorRect.top).to.be.closeTo(band.top, 0.1);
+                expect(selected.anchorRect.height).to.be.closeTo(band.height, 0.1);
+            }
+            expect(clicks.length).to.equal(0);
+            expect(requests.length).to.equal(0);
+            expect(calendar.entries).to.equal(before);
+            await sendMouse({ type: 'click', position: at(665) });
+            expect(clicks.length).to.equal(1);
+            expect(selections.length).to.equal(2);
+        });
+    }
+
+    it('supports exact form inputs up to midnight, validates and snapshots both endpoints', async () => {
+        const { calendar, selection, selections, column } = await ranges();
+        expect(() => enableTimeRangeSelection(calendar)).to.throw(/already enabled/);
+        for (const [start, end] of [
+            [time(23), time(23)],
+            [time(24), time(24)],
+            [time(10), time(8)],
+            [time(23), time(24, 1)],
+        ]) {
+            expect(selection.select(date, { start, end })).to.equal(false);
+        }
+        const interval = { start: time(23, 47), end: time(24) };
+        expect(selection.select({ ...date, day: 18 }, interval)).to.equal(false);
+        expect(selection.select(date, interval)).to.equal(true);
+        interval.start.minute = 0;
+        expect(selections.length).to.equal(1);
+        expect(selections[0].source).to.equal('api');
+        expect(selections[0].time).to.deep.equal({ start: time(23, 47), end: time(24) });
+        expect(selections[0].anchorRect.bottom).to.be.closeTo(
+            column.getBoundingClientRect().bottom,
+            0.1,
+        );
+        calendar.loading = true;
+        await calendar.updateComplete;
+        expect(selection.select(date, interval)).to.equal(false);
+        calendar.loading = false;
+        calendar.viewMode = 'month';
+        await calendar.updateComplete;
+        expect(selection.select(date, interval)).to.equal(false);
+        selection.dispose();
+        expect(() => enableTimeRangeSelection(calendar, { snapMinutes: 0 })).to.throw(RangeError);
+        const replacement = enableTimeRangeSelection(calendar);
+        controllers.push(replacement);
+        calendar.viewMode = 'day';
+        await calendar.updateComplete;
+        await nextFrame();
+        expect(selection.select(date, interval)).to.equal(false);
+        expect(replacement.select(date, interval)).to.equal(true);
+    });
+
+    it('works on its own and keeps a short drag within the containing interval', async () => {
+        const { calendar, scroller } = await setup();
+        const selections: TimeRangeSelection[] = [];
+        calendar.addEventListener('time-range-select', ({ detail }) => selections.push(detail));
+        controllers.push(enableTimeRangeSelection(calendar, { snapMinutes: 60 }));
+        await calendar.scrollToTime(time(10));
+        const box = scroller.querySelector('.timed-content')!.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        const y = box.top + (box.height * 665) / 1440;
+        await pointerAt([x, y]);
+        await press();
+        await pointerAt([x + 30, y]);
+        await release();
+        expect(selections.length).to.equal(0);
+        // The 5px threshold must not depend on rounding fractional minutes.
+        const drag = async (from: number, to: number) => {
+            await pointerAt([x, from]);
+            await press();
+            await pointerAt([x, to]);
+            await release();
+        };
+        await drag(y, y + 4);
+        expect(selections).to.have.length(0);
+        await drag(y, y + 5);
+        await drag(y + 7, y + 2);
+        await drag(y + 4, y + 9);
+        expect(selections).to.have.length(3);
+        for (const { time: interval } of selections)
+            expect(interval).to.deep.equal({ start: time(11), end: time(12) });
+    });
+
+    it('uses the final partial snap interval and never crosses midnight', async () => {
+        const { calendar, selections, at } = await ranges('day', 50);
+        await calendar.scrollToTime(time(23));
+        await pointerAt(at(1402));
+        await press();
+        await pointerAt(at(1435));
+        await release();
+        expect(selections[0].time).to.deep.equal({ start: time(23, 20), end: time(24) });
+        expect(selections[0].date).to.deep.equal(date);
+    });
+
+    it('keeps the original start when edge scrolling during a drag', async () => {
+        const { scroller, selections, at } = await ranges();
+        const initial = scroller.scrollTop;
+        const [x, y] = at(660);
+        await pointerAt([x, y]);
+        await press();
+        await pointerAt([x, scroller.getBoundingClientRect().bottom - 7]);
+        await waitUntil(() => scroller.scrollTop > initial + 30);
+        await release();
+        expect(selections[0].time.start).to.deep.equal(time(11));
+        expect(selections[0].time.end.hour).to.be.greaterThan(12);
+    });
+
+    it('leaves move and resize to card gestures even when all controllers are enabled', async () => {
+        const { calendar, card, requests, selections, clicks } = await ranges();
+        await calendar.scrollToTime(time(8));
+        for (const edge of [undefined, 'end'] as const) {
+            const [x, y] = point(card(), edge);
+            await pointerAt([x, y]);
+            await press();
+            await pointerAt([x, y + 40]);
+            await release();
+        }
+        expect(requests.map(({ operation }) => operation)).to.deep.equal([move, resizeEnd]);
+        expect(selections.length + clicks.length).to.equal(0);
+    });
+
+    for (const action of [
+        'escape',
+        'other column',
+        'outside',
+        'return',
+        'refetch',
+        'navigate',
+        'disconnect',
+        'dispose',
+        'blur',
+        'resize',
+        'pointercancel',
+    ] as const) {
+        it(`cancels the range without also activating a slot on ${action}`, async () => {
+            const { calendar, columns, selections, clicks, selection, at, preview } =
+                await ranges('week');
+            let pointerId = -1;
+            calendar.addEventListener(
+                'pointerdown',
+                (event) => {
+                    pointerId = event.pointerId;
+                },
+                { once: true },
+            );
+            await pointerAt(at(660));
+            await press();
+            await pointerAt(at(720));
+            await waitUntil(preview);
+            if (action === 'escape') await sendKeys({ press: 'Escape' });
+            if (action === 'other column') await pointerAt(at(720, columns[0]));
+            if (action === 'outside') await pointerAt([1020, 350]);
+            if (action === 'return') await pointerAt(at(660));
+            if (action === 'refetch') calendar.entries = [{ ...entry }];
+            if (action === 'navigate') calendar.navigate('next');
+            if (action === 'disconnect') calendar.remove();
+            if (action === 'dispose') selection.dispose();
+            if (action === 'blur') window.dispatchEvent(new Event('blur'));
+            if (action === 'resize') calendar.style.width = '560px';
+            if (action === 'pointercancel')
+                document.dispatchEvent(new PointerEvent('pointercancel', { pointerId }));
+            await release();
+            await nextFrame();
+            expect(preview()).not.to.exist;
+            expect(selections.length + clicks.length).to.equal(0);
+        });
+    }
 });
 
 describe('opt-in timed entry interactions', () => {

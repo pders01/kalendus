@@ -7,8 +7,14 @@ import {
 } from './lib/calendarModel.js';
 import { timedSlotPrefix } from './lib/entrySlots.js';
 import { proposeTimedEntryChange, type TimedEntryOperation } from './lib/timedEntryChange.js';
+import { dragThreshold, trackTimelineDrags } from './lib/timelineDrag.js';
 import type Calendar from './lms-calendar.js';
-import type { CalendarDate, CalendarEntry, CalendarTime } from './lms-calendar.js';
+import type {
+    CalendarDate,
+    CalendarEntry,
+    CalendarTime,
+    CalendarTimeInterval,
+} from './lms-calendar.js';
 
 export type EntryOperation = TimedEntryOperation;
 
@@ -52,8 +58,28 @@ export interface SlotActivationController {
     dispose(): void;
 }
 
+export interface TimeRangeSelection {
+    date: CalendarDate;
+    /** Ordered civil endpoints on that date. Only end may be 24:00. */
+    time: CalendarTimeInterval;
+    anchorRect: DOMRectReadOnly;
+    source: 'pointer' | 'api';
+}
+
+export interface TimeRangeSelectionOptions {
+    /** Pointer boundary interval from midnight, in minutes. Default: 15. */
+    snapMinutes?: number;
+}
+
+export interface TimeRangeSelectionController {
+    /** Select exact endpoints from host-owned controls, without dragging or snapping. */
+    select(date: CalendarDate, time: CalendarTimeInterval): boolean;
+    dispose(): void;
+}
+
 declare global {
     interface HTMLElementEventMap {
+        'time-range-select': CustomEvent<TimeRangeSelection>;
         'slot-activate': CustomEvent<SlotActivation>;
         'entry-change-request': CustomEvent<EntryChangeRequest>;
     }
@@ -62,10 +88,10 @@ declare global {
 type Card = HTMLElementTagNameMap['lms-calendar-entry'];
 type Grid = HTMLElementTagNameMap['lms-calendar-day'] | HTMLElementTagNameMap['lms-calendar-week'];
 type Column = { element: HTMLElement; date: CalendarDate };
-type Coordinates = { clientX: number; clientY: number };
 
 const attached = new WeakSet<Calendar>();
 const slotOwners = new WeakSet<Calendar>();
+const rangeOwners = new WeakSet<Calendar>();
 const columnSelector = '.timed-content, .day-column';
 const dayMinutes = 1440;
 const move: EntryOperation = { kind: 'move' };
@@ -146,17 +172,10 @@ function gripAt(
 function gridFor(card: Card) {
     const grid = card.closest('lms-calendar-day, lms-calendar-week') as Grid | null;
     const column = card.assignedSlot?.parentElement;
-    const scroller = column?.closest<HTMLElement>('.main, .week-scroll');
+    const scroller = column?.closest<HTMLElement>('.timeline');
     if (!grid || !column || !scroller || card.displayMode === 'time-mark') return undefined;
     const date = columnDate(grid, column);
     return date && { grid, column, scroller, date };
-}
-
-function clientEdges(element: HTMLElement) {
-    const { top, left } = element.getBoundingClientRect();
-    const x = left + element.clientLeft;
-    const y = top + element.clientTop;
-    return { left: x, right: x + element.clientWidth, top: y, bottom: y + element.clientHeight };
 }
 
 function minuteAt(y: number, column: DOMRect, unclamped: boolean) {
@@ -294,7 +313,7 @@ export function enableSlotActivation(
         { signal },
     );
     const moved = (event: MouseEvent) =>
-        press && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 5;
+        press && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= dragThreshold;
     calendar.addEventListener(
         'pointermove',
         (event) => {
@@ -383,14 +402,161 @@ function previewBand({ element, date }: Column, candidate: CalendarEntry) {
     const start = relativeMinute(date, candidate.date.start, candidate.time!.start);
     const end = relativeMinute(date, candidate.date.end, candidate.time!.end);
     if (start >= dayMinutes || end < 0 || (end === 0 && start < 0)) return undefined;
+    return drawBand(element, start, end, 'data-kalendus-change-preview');
+}
+
+function drawBand(element: HTMLElement, start: number, end: number, attribute: string) {
     const marker = element.ownerDocument.createElement('div');
     const inset = (Math.max(0, start) * 100) / dayMinutes;
     const size = ((Math.min(dayMinutes, end) - Math.max(0, start)) * 100) / dayMinutes;
-    marker.toggleAttribute('data-kalendus-change-preview', true);
+    marker.toggleAttribute(attribute, true);
     marker.setAttribute('aria-hidden', 'true');
     marker.style.cssText = `position:absolute;pointer-events:none;z-index:999;inset-inline:0;inset-block-start:${inset}%;block-size:max(2px,${size}%);box-sizing:border-box;border:2px solid Highlight;background:color-mix(in srgb, Highlight 22%, transparent)`;
     element.append(marker);
     return marker;
+}
+
+// Midnight is a boundary even when snap does not divide the day evenly.
+function nearestBoundary(minute: number, snap: number) {
+    const floor = Math.floor(minute / snap) * snap;
+    const ceil = Math.min(floor + snap, dayMinutes);
+    return minute - floor < ceil - minute ? floor : ceil;
+}
+
+/** Select a single-day civil interval without creating a record or enabling edits. */
+export function enableTimeRangeSelection(
+    calendar: Calendar,
+    options: TimeRangeSelectionOptions = {},
+): TimeRangeSelectionController {
+    if (rangeOwners.has(calendar))
+        throw new Error('Time range selection already enabled on this calendar');
+    const snap = snapInterval(options.snapMinutes);
+    rangeOwners.add(calendar);
+    const scope = new AbortController();
+    const { signal } = scope;
+
+    function select(
+        column: HTMLElement,
+        date: CalendarDate,
+        start: number,
+        end: number,
+        source: TimeRangeSelection['source'],
+    ) {
+        const box = column.getBoundingClientRect();
+        if (!box.width || !box.height || end <= start) return false;
+        calendar.dispatchEvent(
+            new CustomEvent<TimeRangeSelection>('time-range-select', {
+                bubbles: true,
+                composed: true,
+                detail: {
+                    date: { ...date },
+                    time: { start: atMinute(start), end: atMinute(end) },
+                    anchorRect: bandRect(box, start, end),
+                    source,
+                },
+            }),
+        );
+        return true;
+    }
+
+    trackTimelineDrags(calendar, signal, (event) => {
+        const column = event.composedPath()[0];
+        if (
+            event.defaultPrevented ||
+            !(column instanceof HTMLElement) ||
+            !column.matches(columnSelector)
+        )
+            return;
+        const view = activeGrid(calendar, signal);
+        if (!view || column.getRootNode() !== view.shadowRoot) return;
+        const date = columnDate(view, column);
+        const box = column.getBoundingClientRect();
+        if (
+            !date ||
+            event.clientY < box.top ||
+            event.clientY >= box.bottom ||
+            !isEmpty(column, event.clientY)
+        )
+            return;
+        const originY = event.clientY - box.top;
+        const origin = minuteAt(event.clientY, box, false);
+        const anchor = nearestBoundary(origin, snap);
+        let preview: HTMLElement | undefined;
+        let formatter: Intl.DateTimeFormat | undefined;
+        let interval: { start: number; end: number } | undefined;
+        return {
+            handle: column,
+            column,
+            pane: view.parentElement!,
+            scroller: column.closest<HTMLElement>('.timeline')!,
+            current() {
+                const rect = column.getBoundingClientRect();
+                return (
+                    rect.height === box.height &&
+                    rect.width === box.width &&
+                    activeGrid(calendar, signal) === view
+                );
+            },
+            update(pointer) {
+                const rect = column.getBoundingClientRect();
+                // Compare column-relative pixels so scrolling counts, without
+                // rounding a threshold-length drag through fractional minutes.
+                if (!pointer || Math.abs(pointer.clientY - rect.top - originY) < dragThreshold) {
+                    preview?.remove();
+                    interval = undefined;
+                    return;
+                }
+                const edge = nearestBoundary(minuteAt(pointer.clientY, rect, false), snap);
+                const start =
+                    anchor === edge ? Math.floor(origin / snap) * snap : Math.min(anchor, edge);
+                const end =
+                    anchor === edge ? Math.min(start + snap, dayMinutes) : Math.max(anchor, edge);
+                if (interval?.start === start && interval.end === end) return;
+                interval = { start, end };
+                preview?.remove();
+                preview = drawBand(column, start, end, 'data-kalendus-range-preview');
+                const label = column.ownerDocument.createElement('span');
+                label.dir = 'ltr';
+                label.style.cssText =
+                    'display:block;position:sticky;inset-block-start:0;background:Highlight;color:HighlightText;font-size:0.875em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+                formatter ??= new Intl.DateTimeFormat(calendar.locale, {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    timeZone: 'UTC',
+                });
+                label.textContent = `${formatter.format(start * 60000)} – ${formatter.format(end * 60000)}`;
+                preview.append(label);
+            },
+            clear() {
+                preview?.remove();
+            },
+            commit() {
+                if (interval) select(column, date, interval.start, interval.end, 'pointer');
+            },
+        };
+    });
+    return {
+        select(date, time) {
+            if (!isValidCalendarTime(time?.start) || !isValidCalendarTime(time?.end, true))
+                return false;
+            const target = columnFor(calendar, signal, date);
+            return (
+                !!target &&
+                select(
+                    target.element,
+                    target.date,
+                    time.start.hour * 60 + time.start.minute,
+                    time.end.hour * 60 + time.end.minute,
+                    'api',
+                )
+            );
+        },
+        dispose() {
+            if (signal.aborted) return;
+            scope.abort();
+            rangeOwners.delete(calendar);
+        },
+    };
 }
 
 /**
@@ -407,7 +573,6 @@ export function enableEntryInteractions(
     attached.add(calendar);
     const scope = new AbortController();
     const document = calendar.ownerDocument;
-    const win = document.defaultView!;
     const style = document.createElement('style');
     style.textContent = styles;
     const ensureStyle = () => {
@@ -415,8 +580,6 @@ export function enableEntryInteractions(
     };
     void calendar.updateComplete.then(ensureStyle, () => {});
     let hovered: Card | undefined;
-    let cancelGesture: (() => void) | undefined;
-    let suppressClick = false;
 
     function clearHover() {
         hovered?.removeAttribute(editAttribute);
@@ -454,7 +617,7 @@ export function enableEntryInteractions(
     calendar.addEventListener(
         'pointermove',
         (event) => {
-            if (event.pointerType === 'touch' || cancelGesture) return;
+            if (event.pointerType === 'touch' || dragging()) return;
             const card = cardFrom(event, calendar);
             const entry = card?.canonicalEntry;
             const surface = card && gridFor(card);
@@ -477,103 +640,50 @@ export function enableEntryInteractions(
     calendar.addEventListener('pointerleave', clearHover, { signal: scope.signal });
     calendar.addEventListener(
         'calendar-state-change',
-        (e) => {
-            if (e.composedPath()[0] !== calendar) return;
-            clearHover();
-            cancelGesture?.();
+        (event) => {
+            if (event.composedPath()[0] === calendar) clearHover();
         },
         { signal: scope.signal },
     );
-    calendar.addEventListener(
-        'click',
-        (event) => {
-            if (!suppressClick || event.detail === 0) return;
-            suppressClick = false;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-        },
-        { capture: true, signal: scope.signal },
-    );
+    const dragging = trackTimelineDrags(calendar, scope.signal, (event) => {
+        const card = cardFrom(event, calendar);
+        const entry = card?.canonicalEntry;
+        if (!card || entry?.kind !== 'timed' || !entry.time) return;
+        const surface = gridFor(card);
+        if (!surface) return;
+        const { grid, column, scroller, date } = surface;
+        const picked = gripAt(card, entry, date, event.clientY, allowed).operation;
+        if (!picked) return;
+        const operation: EntryOperation = picked;
+        const pane = grid.parentElement!;
+        const columns = [...scroller.querySelectorAll<HTMLElement>(columnSelector)].flatMap(
+            (element): Column[] => {
+                const date = columnDate(grid, element);
+                return date ? [{ element, date }] : [];
+            },
+        );
 
-    calendar.addEventListener(
-        'pointerdown',
-        (event) => {
-            if (cancelGesture) return;
-            suppressClick = false;
-            if (!event.isPrimary || event.button !== 0 || event.pointerType === 'touch') return;
-            const card = cardFrom(event, calendar);
-            const entry = card?.canonicalEntry;
-            if (!card || entry?.kind !== 'timed' || !entry.time) return;
-            const surface = gridFor(card);
-            if (!surface) return;
-            const { grid, column, scroller, date } = surface;
-            const picked = gripAt(card, entry, date, event.clientY, allowed).operation;
-            if (!picked) return;
-            const operation: EntryOperation = picked;
-            const pane = grid.parentElement!;
-            const columns = [...scroller.querySelectorAll<HTMLElement>(columnSelector)].flatMap(
-                (element): Column[] => {
-                    const date = columnDate(grid, element);
-                    return date ? [{ element, date }] : [];
-                },
-            );
-            const down = { clientX: event.clientX, clientY: event.clientY };
-            // End grips can start on either side of midnight. Keep the full pointer
-            // displacement through the visual tail and let proposal validation bound the edit.
-            const unclamped = operation.kind === 'resize' && operation.edge === 'end';
-            const origin = column.getBoundingClientRect();
-            const originalMinute = minuteAt(down.clientY, origin, unclamped);
-            const pointerId = event.pointerId;
-            const entries = calendar.entries;
-            const lifetime = new AbortController();
-            const capture = { capture: true, signal: lifetime.signal } as const;
-            let last: Coordinates = down;
-            let markers: HTMLElement[] = [];
-            let started = false;
-            let frame = 0;
-            let previousFrame = 0;
-            let lastDelta = NaN;
-            let proposed: CalendarEntry | undefined;
-
-            const isCurrent = () =>
-                card.isConnected &&
-                card.canonicalEntry === entry &&
-                calendar.entries === entries &&
-                card.assignedSlot?.parentElement === column;
-            const clearPreview = () => {
-                markers.forEach((marker) => marker.remove());
-                markers = [];
-            };
-            function cleanup() {
-                cancelGesture = undefined;
-                lifetime.abort();
-                win.cancelAnimationFrame(frame);
-                clearPreview();
-                if (card!.hasPointerCapture(pointerId)) card!.releasePointerCapture(pointerId);
-                clearHover();
-            }
-            cancelGesture = cleanup;
-
-            function update(autoscroll: number) {
-                const { clientX: x, clientY: y } = last;
-                const outer = clientEdges(pane);
-                const inner = clientEdges(scroller);
-                const top = Math.max(outer.top, inner.top);
-                const bottom = Math.min(outer.bottom, inner.bottom);
-                const inside =
-                    x >= Math.max(outer.left, inner.left) &&
-                    x < Math.min(outer.right, inner.right) &&
-                    y >= top &&
-                    y < bottom;
+        // End grips can start on either side of midnight. Preserve the full
+        // pointer displacement through the visual tail before validation.
+        const unclamped = operation.kind === 'resize' && operation.edge === 'end';
+        const originalMinute = minuteAt(event.clientY, column.getBoundingClientRect(), unclamped);
+        let markers: HTMLElement[] = [];
+        let lastDelta = NaN;
+        let proposed: CalendarEntry | undefined;
+        const clearPreview = () => {
+            markers.forEach((marker) => marker.remove());
+            markers = [];
+        };
+        return {
+            handle: card,
+            pane,
+            scroller,
+            current: () =>
+                card.canonicalEntry === entry && card.assignedSlot?.parentElement === column,
+            update(pointer) {
                 let delta = NaN;
-                if (inside) {
-                    const edge = Math.min(40, (bottom - top) / 3);
-                    if (autoscroll && edge > 0) {
-                        const step =
-                            Math.max(0, 1 - (bottom - y) / edge) -
-                            Math.max(0, 1 - (y - top) / edge);
-                        if (step) scroller.scrollTop += step * autoscroll * 0.5;
-                    }
+                if (pointer) {
+                    const { clientX: x, clientY: y } = pointer;
                     for (const target of columns) {
                         const box = target.element.getBoundingClientRect();
                         if (x < box.left || x >= box.right || box.height <= 0) continue;
@@ -584,11 +694,12 @@ export function enableEntryInteractions(
                         break;
                     }
                 }
+
                 if (Object.is(delta, lastDelta)) return;
                 lastDelta = delta;
                 proposed = Number.isNaN(delta)
                     ? undefined
-                    : proposeTimedEntryChange(entry!, operation, delta);
+                    : proposeTimedEntryChange(entry, operation, delta);
                 clearPreview();
                 if (proposed) {
                     for (const target of columns) {
@@ -596,72 +707,17 @@ export function enableEntryInteractions(
                         if (marker) markers.push(marker);
                     }
                 }
-            }
-
-            function tick(now: number) {
-                if (!isCurrent()) {
-                    cleanup();
-                    return;
-                }
-                if (started) update(previousFrame ? Math.min(32, now - previousFrame) : 0);
-                previousFrame = now;
-                frame = win.requestAnimationFrame(tick);
-            }
-            frame = win.requestAnimationFrame(tick);
-            document.addEventListener(
-                'pointermove',
-                (e) => {
-                    if (e.pointerId !== pointerId) return;
-                    last = e;
-                    if (
-                        !started &&
-                        Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) >= 5
-                    ) {
-                        started = suppressClick = true;
-                        try {
-                            card.setPointerCapture(pointerId);
-                        } catch {
-                            // Document listeners still track the gesture if capture was lost.
-                        }
-                    }
-                    if (started && e.cancelable) e.preventDefault();
-                },
-                capture,
-            );
-            document.addEventListener(
-                'pointerup',
-                (e) => {
-                    if (e.pointerId !== pointerId) return;
-                    last = e;
-                    if (started && isCurrent()) update(0);
-                    else proposed = undefined;
-                    cleanup();
-                    if (proposed && allowed(entry, operation))
-                        notify(entry, operation, proposed, 'pointer', card.eventId);
-                },
-                capture,
-            );
-            const cancelPointer = (e: PointerEvent) => {
-                if (e.pointerId === pointerId) cleanup();
-            };
-            document.addEventListener('pointercancel', cancelPointer, capture);
-            card.addEventListener('lostpointercapture', cancelPointer, capture);
-            document.addEventListener(
-                'keydown',
-                (e) => {
-                    if (e.key !== 'Escape') return;
-                    if (started) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                    }
-                    cleanup();
-                },
-                capture,
-            );
-            win.addEventListener('blur', cleanup, { signal: lifetime.signal });
-        },
-        { capture: true, signal: scope.signal },
-    );
+            },
+            clear() {
+                clearPreview();
+                clearHover();
+            },
+            commit() {
+                if (proposed && allowed(entry, operation))
+                    notify(entry, operation, proposed, 'pointer', card.eventId);
+            },
+        };
+    });
 
     return {
         requestChange(entry, operation, deltaMinutes) {
@@ -679,7 +735,6 @@ export function enableEntryInteractions(
         },
         dispose() {
             if (scope.signal.aborted) return;
-            cancelGesture?.();
             clearHover();
             scope.abort();
             style.remove();

@@ -112,6 +112,44 @@ test('starts drafts by keyboard and touch without turning entry taps into new ap
     await expect(dialog).toBeHidden();
 });
 
+test('creates a single-day draft by dragging and accepts exact form endpoints without dragging', async ({
+    page,
+}) => {
+    await page.goto(story('integrations-appointment-creation--empty-slots'));
+    const calendar = page.locator('lms-calendar');
+    const dialog = page.getByRole('dialog', { name: 'New appointment' });
+    const submit = page.getByRole('button', { name: 'Start draft' });
+    await page.getByLabel('Start time').fill('09:08');
+    await page.getByLabel('End time').fill('10:41');
+    await submit.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toContainText('2026-09-02 at 09:08 – 10:41');
+    await dialog.getByRole('button', { name: 'Cancel' }).tap();
+    await page.getByLabel('End time').fill('00:00');
+    await submit.tap();
+    await expect(dialog).toContainText('09:08 – 24:00');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    const column = calendar.locator('.day-column').nth(2);
+    const box = (await column.boundingBox())!;
+    const move = (minute: number) =>
+        page.mouse.move(box.x + box.width / 2, box.y + (box.height * minute) / 1440);
+    await move(630);
+    await page.mouse.down();
+    await move(555);
+    await expect(column.locator('[data-kalendus-range-preview]')).toBeVisible();
+    await page.mouse.up();
+    await expect(dialog).toContainText('2026-09-02 at 09:15 – 10:30');
+    await dialog.getByLabel('Title').fill('Morning briefing');
+    await dialog.getByRole('button', { name: 'Add appointment' }).click();
+    await expect(calendar.locator('lms-calendar-entry')).toHaveCount(1);
+    expect(await calendar.evaluate((el: Calendar) => el.entries[0].time)).toEqual({
+        start: { hour: 9, minute: 15 },
+        end: { hour: 10, minute: 30 },
+    });
+});
+
 test('opens Mobile View inside the configured phone canvas', async ({ page }) => {
     // Leave enough room for the Storybook toolbar and addon panel.
     await page.setViewportSize({ width: 1400, height: 1200 });

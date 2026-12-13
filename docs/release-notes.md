@@ -11,6 +11,7 @@ section: Help & releases
 ## Unreleased
 
 - [Reveal an entry by ID](./library-usage.md#reveal-an-entry-by-id-unreleased) focuses a loaded appointment or a specific day of a multi-day entry, including rows behind Day and Week counts.
+- [Single-day time range selection](./events.md#single-day-time-range-selection-unreleased) adds an optional Day and Week drag preview and an exact start/end form API. Touch scrolling stays native.
 - [Empty slot activation](./events.md#empty-slot-activation-unreleased) lets a host start drafts from Day or Week clicks, taps and keyboard-accessible forms without enabling entry editing.
 - [External toolbar and timeline positioning](./library-usage.md#external-toolbar-unreleased): opt out of the header, page with `navigate()`, read the committed `rangeTitle`, jump to a wall-clock time or display a local now line.
 - [Entry activation](./events.md#entry-activate) includes an optional viewport anchor. [Timed styling](./css-tokens.md#timed-integration-tokens-unreleased) supports per-entry tint and compact resize grips. Existing resize targets are unchanged.

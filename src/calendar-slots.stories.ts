@@ -5,6 +5,9 @@ import { expect, waitFor } from 'storybook/test';
 
 import {
     enableSlotActivation,
+    enableTimeRangeSelection,
+    type TimeRangeSelection,
+    type TimeRangeSelectionController,
     type SlotActivation,
     type SlotActivationController,
 } from './entry-interactions.js';
@@ -22,23 +25,27 @@ const iso = ({ year, month, day }: CalendarDate) =>
 class SlotPicker extends LitElement {
     @query('lms-calendar') private calendar!: Calendar;
     @query('dialog') private editor!: HTMLDialogElement;
-    @state() private draft?: { date: CalendarDate; time: CalendarTimeInterval };
+    @state() private draft?: Pick<TimeRangeSelection, 'date' | 'time'>;
     @state() private status = '';
     @state() private current?: CalendarState;
     @state() private appointments: CalendarEntry[] = [];
     private slots?: SlotActivationController;
+    private ranges?: TimeRangeSelectionController;
 
     override connectedCallback() {
         super.connectedCallback();
         void this.updateComplete.then(() => {
             if (!this.isConnected) return;
             this.slots ??= enableSlotActivation(this.calendar);
+            this.ranges ??= enableTimeRangeSelection(this.calendar);
         });
     }
 
     override disconnectedCallback() {
         this.slots?.dispose();
         this.slots = undefined;
+        this.ranges?.dispose();
+        this.ranges = undefined;
         super.disconnectedCallback();
     }
 
@@ -49,18 +56,34 @@ class SlotPicker extends LitElement {
         const [hour, minute] = String(data.get('time')).split(':').map(Number);
         const date = { year, month, day };
         const start = { hour, minute };
-        if (!this.slots?.activate(date, start))
-            this.status = 'Choose an empty time on a date shown in Day or Week.';
+        const end = String(data.get('end'));
+        if (!end) {
+            if (!this.slots?.activate(date, start))
+                this.status = 'Choose an empty time on a date shown in Day or Week.';
+            return;
+        }
+        const [h, m] = end.split(':').map(Number);
+        if (
+            !this.ranges?.select(date, {
+                start,
+                end: { hour: end === '00:00' ? 24 : h, minute: m },
+            })
+        ) {
+            this.status = 'Choose a displayed date and an end later than the start.';
+        }
     }
 
-    private async edit({ detail }: CustomEvent<SlotActivation>) {
+    private async edit({ detail }: CustomEvent<SlotActivation | TimeRangeSelection>) {
         const { date, time } = detail;
-        // Only a single tap needs a host-selected default duration.
-        const end = Math.min(1440, time.hour * 60 + time.minute + 30);
-        this.draft = {
-            date,
-            time: { start: time, end: { hour: Math.floor(end / 60), minute: end % 60 } },
-        };
+        if ('start' in time) this.draft = { date, time };
+        else {
+            // Only a single tap needs a host-selected default duration.
+            const end = Math.min(1440, time.hour * 60 + time.minute + 30);
+            this.draft = {
+                date,
+                time: { start: time, end: { hour: Math.floor(end / 60), minute: end % 60 } },
+            };
+        }
         this.status = '';
         await this.updateComplete;
         if (this.isConnected) this.editor.showModal();
@@ -137,10 +160,12 @@ class SlotPicker extends LitElement {
 
     override render() {
         const format = (time: CalendarTime) => `${pad(time.hour)}:${pad(time.minute)}`;
-        return html`<p>Tap an empty time for 30 minutes or enter an exact start below. Grid taps use 15-minute slots.</p>
+        return html`<p>Tap an empty time for 30 minutes or drag within one day. The grid snaps to 15 minutes.
+            For exact times, use the form. An end of 00:00 means midnight at the end of the day.</p>
             <form @submit=${this.choose}>
                 <label>Date <input name="date" type="date" required .value=${iso(this.current?.activeDate ?? wednesday)}></label>
                 <label>Start time <input name="time" type="time" required value="09:30"></label>
+                <label>End time (optional) <input name="end" type="time"></label>
                 <button type="submit">Start draft</button>
             </form>
             <p role="status">${this.status}</p>
@@ -149,7 +174,7 @@ class SlotPicker extends LitElement {
                 @calendar-state-change=${(event: CustomEvent<CalendarState>) => {
                     this.current = event.detail;
                 }}
-                @slot-activate=${this.edit}></lms-calendar>
+                @slot-activate=${this.edit} @time-range-select=${this.edit}></lms-calendar>
             <dialog aria-labelledby="title" @close=${() => this.editor.querySelector('form')!.reset()}>
                 <h2 id="title">New appointment</h2>
                 <p>${this.draft ? `${iso(this.draft.date)} at ${format(this.draft.time.start)} – ${format(this.draft.time.end)}` : ''}</p>
