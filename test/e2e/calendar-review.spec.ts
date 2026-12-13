@@ -287,6 +287,8 @@ test('distinguishes a free gap from busy bands and keeps a revealed row above al
     await page.getByRole('button', { name: 'Show Lunch' }).tap();
     const lunch = panel.locator('[data-event-id="Lunch"]');
     await expect(lunch).toBeFocused();
+    await expect(lunch).toHaveAttribute('data-revealed', '');
+    await expect(lunch).toHaveCSS('outline-width', '3px');
     await expect(lunch).toBeInViewport({ ratio: 0.99 });
     // Hit-test where the all-day bar would otherwise intercept the panel header.
     expect(
@@ -303,6 +305,27 @@ test('distinguishes a free gap from busy bands and keeps a revealed row above al
     // Tap inside the 11:45 interval, clear of native touch rounding at the boundary.
     await tapMinute(710);
     await expect(dialog).toContainText('2026-09-02 at 11:45');
+});
+
+test('a pointer reveal marks the card briefly without moving focus or opening it', async ({
+    page,
+}) => {
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    const calendar = await phoneSchedule(page, 'day');
+    await page.getByRole('button', { name: 'Show Lunch' }).click();
+    await expect(calendar.locator('.agenda-event[data-revealed]')).toBeFocused();
+    expect(await calendar.evaluate((el: Calendar) => el.revealEntry('School'))).toBe(true);
+    const school = calendar.locator('lms-calendar-entry[data-event-id="School"]');
+    await expect(school).toBeFocused();
+    await expect(school).toHaveAttribute('data-revealed', '');
+    await expect(school).toHaveCSS('outline-style', 'solid');
+    await expect(school).toHaveCSS('outline-width', '3px');
+    await expect(school).toHaveCSS('animation-name', 'none');
+    await expect(school).not.toHaveAttribute('data-revealed', '');
+    await expect(school).toBeFocused();
+    await expect(calendar.locator('lms-menu[open]')).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(calendar.locator('lms-menu[open]')).toHaveCount(1);
 });
 
 test('fits a complete touch week in Year before resorting to horizontal panning', async ({

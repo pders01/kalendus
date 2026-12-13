@@ -409,6 +409,7 @@ export default class LMSCalendar extends LitElement {
     private _timeRestore?: Promise<boolean>;
     private _timeRestoreGeneration = 0;
     private _revealGeneration = 0;
+    private _clearReveal?: () => void;
     private _resizeObserver?: ResizeObserver;
     private _containerFrame = 0;
 
@@ -943,6 +944,14 @@ export default class LMSCalendar extends LitElement {
             outline: 2px solid var(--entry-focus-color, Highlight);
             outline-offset: -2px;
         }
+        /* A separate, stationary locator, including after a touch or mouse Show.
+           CanvasText/Canvas keep both edges distinct across themes. */
+        [data-revealed]:not([data-display-mode='time-mark']),
+        [data-revealed]::part(marker) {
+            outline: 3px solid CanvasText;
+            outline-offset: -3px;
+            box-shadow: inset 0 0 0 5px Canvas;
+        }
         .time-group-range {
             box-sizing: border-box;
             pointer-events: none;
@@ -1073,6 +1082,7 @@ export default class LMSCalendar extends LitElement {
         this._timeGridHost = undefined;
         this._timeRestoreGeneration++;
         this._revealGeneration++;
+        this._clearReveal?.();
     }
 
     protected override updated(
@@ -1189,6 +1199,7 @@ export default class LMSCalendar extends LitElement {
     /** Focus a loaded occurrence without activating it. Week stays Week; other views open Day. */
     public async revealEntry(id: string, date?: CalendarDate): Promise<boolean> {
         if (!this.isConnected || (date !== undefined && !isValidCalendarDate(date))) return false;
+        this._clearReveal?.();
         const generation = ++this._revealGeneration;
         const requested = date && { ...date };
         const records = this.entries;
@@ -1266,7 +1277,22 @@ export default class LMSCalendar extends LitElement {
         const title = target.shadowRoot?.querySelector('.title');
         if (title) reveal(title);
         target.focus({ preventScroll: true });
-        return root.activeElement === target;
+        if (root.activeElement !== target || !current()) return false;
+        this._markReveal(target);
+        return true;
+    }
+
+    private _markReveal(target: HTMLElement) {
+        target.setAttribute('data-revealed', '');
+        const clear = () => {
+            clearTimeout(timer);
+            target.removeEventListener('blur', clear);
+            target.removeAttribute('data-revealed');
+            this._clearReveal = undefined;
+        };
+        const timer = setTimeout(clear, 2000);
+        target.addEventListener('blur', clear);
+        this._clearReveal = clear;
     }
 
     /** Scroll a measured Day/Week timeline only. Later requests supersede earlier ones. */
@@ -1492,6 +1518,7 @@ export default class LMSCalendar extends LitElement {
     protected override willUpdate(
         changedProperties: PropertyValueMap<never> | Map<PropertyKey, unknown>,
     ): void {
+        if (changedProperties.has('entries' as never)) this._clearReveal?.();
         const previousGrid = this._timeGridHost;
         const leavingGrid =
             previousGrid &&
@@ -1568,6 +1595,7 @@ export default class LMSCalendar extends LitElement {
         );
         const agendaKey = `${this.viewMode}:${civilDateKey(this.activeDate)}:${this.monthAgendaPresentation}:${this._densityList?.key ?? ''}`;
         if (agendaKey !== this._agendaKey) {
+            this._clearReveal?.();
             this._agendaKey = agendaKey;
             this._agendaLimit = 50;
             this._agendaExpanded = false;

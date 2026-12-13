@@ -677,7 +677,7 @@ export default class Entry extends LitElement {
                 <span class="label-leader" aria-hidden="true"></span>
                 <span class="duration-mark" aria-hidden="true" ?data-point=${minutes === 0}
                     style=${`block-size: calc(${minutes} * var(--minute-height, 0.8px))`}></span>
-                <div class=${mainClass} title=${this._renderTitle()} data-full-content=${this.content || ''}>
+                <div part="marker" class=${mainClass} title=${this._renderTitle()} data-full-content=${this.content || ''}>
                     <span class="title">${this.heading}</span>
                     ${this._renderTime()}
                 </div>

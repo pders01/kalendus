@@ -60,6 +60,27 @@ describe('revealEntry', () => {
         });
     }
 
+    it('marks only the focused occurrence and clears on replacement, blur and disconnection', async () => {
+        const calendar = await make('day', [meeting('first'), meeting('second', 2, 14)]);
+        const root = calendar.shadowRoot!;
+        const mark = () => root.querySelector('[data-revealed]');
+        expect(await calendar.revealEntry('first')).to.equal(true);
+        const first = focused(calendar)!;
+        expect(mark()).to.equal(first);
+        expect(await calendar.revealEntry('second')).to.equal(true);
+        expect(first.hasAttribute('data-revealed')).to.equal(false);
+        expect(mark()).to.equal(focused(calendar));
+        focused(calendar)!.blur();
+        expect(mark()).to.equal(null);
+        expect(await calendar.revealEntry('first')).to.equal(true);
+        calendar.entries = [...calendar.entries];
+        await calendar.updateComplete;
+        expect(mark()).to.equal(null);
+        expect(await calendar.revealEntry('second')).to.equal(true);
+        calendar.remove();
+        expect(mark()).to.equal(null);
+    });
+
     it('targets a specific continuation, rejects an exclusive midnight and snapshots the date', async () => {
         const overnight = {
             ...meeting('overnight'),
@@ -112,6 +133,8 @@ describe('revealEntry', () => {
         expect(calendar.activeDate).to.deep.equal(date(11));
         expect(focused(calendar)?.slot).to.equal('timed-2026-9-11');
         expect(focused(calendar)?.dataset.displayMode).to.equal('time-mark');
+        const label = focused(calendar)!.shadowRoot!.querySelector('.main')!;
+        expect(getComputedStyle(label).outlineWidth).to.equal('3px');
     });
 
     it('opens only the matching timed group, includes a distant row once and restores the trigger on Escape', async () => {
@@ -126,6 +149,7 @@ describe('revealEntry', () => {
         calendar.addEventListener('entry-activate', () => activations++);
         expect(await calendar.revealEntry('row 119')).to.equal(true);
         expect(focused(calendar)?.dataset.eventId).to.equal('row 119');
+        expect(root.querySelector('[data-revealed]')).to.equal(focused(calendar));
         expect(root.querySelectorAll('.agenda-event')).to.have.length(51);
         expect(root.querySelector('.agenda-event[data-event-id="other"]')).to.equal(null);
         inside(focused(calendar)!, root.querySelector('#agenda-events')!);
@@ -143,6 +167,7 @@ describe('revealEntry', () => {
         await sendKeys({ press: 'Escape' });
         await waitUntil(() => !root.querySelector('#timed-panel'));
         expect(focused(calendar) === trigger).to.equal(true);
+        expect(root.querySelector('[data-revealed]')).to.equal(null);
         expect(await calendar.revealEntry('other')).to.equal(true);
         expect(root.querySelectorAll('.agenda-event')).to.have.length(2);
     });
@@ -151,10 +176,12 @@ describe('revealEntry', () => {
         const calendar = await make('week', [span('trip')], 1260);
         expect(await calendar.revealEntry('trip', date(3))).to.equal(true);
         expect(focused(calendar)?.slot).to.equal('all-day-2026-9-1');
+        expect(focused(calendar)?.hasAttribute('data-revealed')).to.equal(true);
         calendar.entries = [span('trip'), span('b'), span('c'), span('d'), meeting('later', 3)];
         expect(await calendar.revealEntry('trip', date(3))).to.equal(true);
         expect(focused(calendar)?.matches('.agenda-event[data-event-id="trip"]')).to.equal(true);
         expect(calendar.shadowRoot!.querySelectorAll('.agenda-event')).to.have.length(4);
+        expect(calendar.shadowRoot!.querySelector('[data-revealed]')).to.equal(focused(calendar));
         expect(await calendar.revealEntry('later')).to.equal(true);
         expect(focused(calendar)?.slot).to.equal('timed-2026-9-3');
         expect(calendar.shadowRoot!.querySelector('[data-density-list]')).to.equal(null);
