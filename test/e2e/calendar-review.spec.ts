@@ -59,6 +59,30 @@ test('pages, inspects and jumps to now with the host toolbar', async ({ page }) 
     await expect(calendar.locator('.now-indicator')).toBeInViewport();
 });
 
+test('finds an appointment from a different week and focuses its row before inspecting it', async ({
+    page,
+}) => {
+    await page.goto(story('integrations-staff-schedule--external-toolbar'));
+    const calendar = page.locator('lms-calendar');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(calendar.locator('.time-group')).toHaveCount(0);
+    await page.getByLabel("Today's schedule").selectOption('Volunteer briefing');
+    const show = page.getByRole('button', { name: 'Show appointment' });
+    await show.focus();
+    await page.keyboard.press('Enter');
+    const row = calendar.getByRole('button', { name: /^Volunteer briefing/ });
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport();
+    const dialog = page.getByRole('dialog', { name: 'Volunteer briefing' });
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(row).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(calendar.locator('.time-group')).toBeFocused();
+});
+
 test('starts drafts by keyboard and touch without turning entry taps into new appointments', async ({
     page,
 }) => {

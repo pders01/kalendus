@@ -24,6 +24,9 @@ function todaysProgramme(): CalendarEntry[] {
         ],
         ['School visit', 11, 'Welcome the class at the courtyard entrance.', '#7345a1'],
         ['Print workshop', 14, 'Set up the two presses in the makerspace.', '#a44818'],
+        ['Catalog review', 16, 'Check the incoming donation list.', '#10675c'],
+        ['Reader advisory', 16, 'Meet in the fiction section.', '#7345a1'],
+        ['Volunteer briefing', 16, 'Welcome the new volunteers.', '#a44818'],
     ] as const;
     return sessions.map(([heading, hour, content, color]) => ({
         id: heading,
@@ -44,6 +47,7 @@ class StaffSchedule extends LitElement {
     @state() private period = '';
     @state() private view: ViewMode = 'week';
     @state() private selected?: CalendarEntry;
+    @state() private missing = false;
     private entries = todaysProgramme();
 
     protected override firstUpdated() {
@@ -107,6 +111,12 @@ class StaffSchedule extends LitElement {
         }
     }
 
+    private async findAppointment(event: SubmitEvent) {
+        event.preventDefault();
+        const id = new FormData(event.currentTarget as HTMLFormElement).get('appointment');
+        this.missing = !(await this.calendar.revealEntry(String(id)));
+    }
+
     private async jumpToNow() {
         if (this.view !== 'day' && this.view !== 'week') this.calendar.viewMode = 'day';
         this.calendar.navigate('today');
@@ -122,6 +132,7 @@ class StaffSchedule extends LitElement {
             color: #172f39;
         }
         header,
+        .finder,
         [role='toolbar'],
         [role='group'] {
             display: flex;
@@ -145,8 +156,13 @@ class StaffSchedule extends LitElement {
         h3 {
             font-size: 1.3rem;
         }
+        .finder {
+            margin-block-end: 0.75rem;
+        }
+        select,
         button {
             min-block-size: 44px;
+            max-inline-size: 100%;
             min-inline-size: 44px;
             padding-inline: 0.6rem;
             font: inherit;
@@ -221,6 +237,14 @@ class StaffSchedule extends LitElement {
                     <button type="button" @click=${this.jumpToNow}>Now</button>
                 </div>
             </header>
+            <form class="finder" @submit=${this.findAppointment}>
+                <label for="appointment">Today's schedule</label>
+                <select id="appointment" name="appointment">
+                    ${this.entries.map((entry) => html`<option value=${entry.id!}>${entry.heading}</option>`)}
+                </select>
+                <button type="submit">Show appointment</button>
+                <span role="status">${this.missing ? 'Appointment unavailable.' : ''}</span>
+            </form>
             <lms-calendar id="calendar" locale="en" header-mode="external" view-mode="week"
                 .entries=${this.entries} scroll-time-grid show-now-indicator .initialScrollTime=${{ hour: 8, minute: 30 }}
                 @calendar-state-change=${(event: CustomEvent<CalendarState>) => {

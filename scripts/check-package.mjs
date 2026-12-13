@@ -391,6 +391,14 @@ window.smoke = { calendar, states, localeResults, localeErrors, registered: cale
                 await panel.waitFor({ state: 'detached' });
                 assert.equal(await group.getAttribute('aria-expanded'), 'false');
 
+                assert.equal(
+                    await calendar.evaluate((element) => element.revealEntry('dense-5')),
+                    true,
+                );
+                await panel.locator('[data-event-id="dense-5"]:focus').waitFor();
+                await page.keyboard.press('Escape');
+                await panel.waitFor({ state: 'detached' });
+
                 const collection = { entries: [{ id: 'bad-collection' }] };
                 const issues = await calendar.evaluate(async (element, input) => {
                     let issues;
@@ -487,7 +495,7 @@ window.smoke = { calendar, states, localeResults, localeErrors, registered: cale
                 assert.deepEqual(errors, []);
                 await checkLocaleOutage(browser, url, arabicChunkUrl, localeProbe);
                 console.log(
-                    `PASS packed ${name} runtime: lazy Arabic catalog, HTTP 503 fallback and recovery after reload, Month → Agenda → Week, timed inspector, bad collection diagnostic, displayed quick start/static HTML, Events slot activation and proposal adoption, and Theming recipe styles and contrast`,
+                    `PASS packed ${name} runtime: lazy Arabic catalog, HTTP 503 fallback and recovery after reload, Month → Agenda → Week, timed inspector, density row reveal, bad collection diagnostic, displayed quick start/static HTML, Events slot activation and proposal adoption, and Theming recipe styles and contrast`,
                 );
             } finally {
                 await browser.close();
@@ -557,6 +565,10 @@ try {
     );
     writeFileSync(join(consumer, 'quick-start.ts'), quickStart);
     writeFileSync(
+        join(consumer, 'reveal.ts'),
+        docsExample('docs/library-usage.md', '### Reveal an entry by ID (unreleased)', 'ts'),
+    );
+    writeFileSync(
         join(consumer, 'documented-slots.ts'),
         `${docsExample('docs/events.md', '## Empty slot activation (unreleased)', 'ts')}\nexport { slots };\n`,
     );
@@ -583,6 +595,7 @@ calendar.navigate('next');
 calendar.initialScrollTime = { hour: 8, minute: 30 };
 calendar.showNowIndicator = true;
 const positioned: Promise<boolean> = calendar.scrollToTime('now');
+const focused: Promise<boolean> = calendar.revealEntry('all-day', {year:2026,month:3,day:8});
 calendar.activeDate = { year: 2026, month: 3, day: 8 };
 calendar.addEventListener('calendar-state-change', event => {
     const state: CalendarState = event.detail;
@@ -620,7 +633,13 @@ edits.dispose();
             join(consumer, 'tsconfig.json'),
             JSON.stringify({
                 compilerOptions,
-                files: ['index.ts', 'quick-start.ts', 'documented-edits.ts', 'documented-slots.ts'],
+                files: [
+                    'index.ts',
+                    'quick-start.ts',
+                    'reveal.ts',
+                    'documented-edits.ts',
+                    'documented-slots.ts',
+                ],
             }),
         );
         run('bun', [

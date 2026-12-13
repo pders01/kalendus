@@ -11,6 +11,8 @@ interface AgendaPageOptions {
     expanded: boolean;
     allDayOnly?: boolean;
     segmentIds?: ReadonlySet<string>;
+    /** Include a requested density row without mounting every preceding page. */
+    revealId?: string;
 }
 
 export const entryStartMinute = (entry: Pick<OrderedEntry, 'time'>) =>
@@ -19,7 +21,15 @@ export const entryStartMinute = (entry: Pick<OrderedEntry, 'time'>) =>
 /** Select a page from one date's segments, preserving their original identity. */
 export function prepareAgendaEntries<T extends OrderedEntry>(
     entries: readonly T[],
-    { limit, perSection, previewSize, expanded, allDayOnly, segmentIds }: AgendaPageOptions,
+    {
+        limit,
+        perSection,
+        previewSize,
+        expanded,
+        allDayOnly,
+        segmentIds,
+        revealId,
+    }: AgendaPageOptions,
 ) {
     const ordered = entries
         .filter((entry) =>
@@ -40,6 +50,13 @@ export function prepareAgendaEntries<T extends OrderedEntry>(
     const allDay = ordered.slice(0, Math.min(timedStart, pageSize));
     const timedLimit = perSection && !collapsed ? pageSize : pageSize - allDay.length;
     const timed = ordered.slice(timedStart, timedStart + timedLimit);
+    if (revealId) {
+        const target = ordered.find((entry) => entry.sourceId === revealId);
+        if (target) {
+            const rows = target.isAllDay ? allDay : timed;
+            if (!rows.includes(target)) rows.push(target);
+        }
+    }
     return {
         allDay,
         timed,

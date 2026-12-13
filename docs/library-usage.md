@@ -244,6 +244,25 @@ Neither command changes the date or scrolls the outer page.
 draws a line in today's visible column. It uses the same local clock, updates each
 minute and does not follow the line by scrolling. See [timed styling](./css-tokens.md#timed-integration-tokens-unreleased).
 
+### Reveal an entry by ID (unreleased)
+
+Use `calendar.revealEntry(id, date?)` from a search result or notification. It returns a `Promise<boolean>` and does not require the editing module.
+
+```ts
+import '@jpahd/kalendus';
+
+const calendar = document.querySelector('lms-calendar')!;
+const focused = await calendar.revealEntry('workshop', { year: 2026, month: 9, day: 2 });
+if (!focused) console.log('The appointment is unavailable.');
+```
+
+- Supply a stable, caller-provided ID from the calendar's **loaded entries**. The optional civil date chooses one day of a multi-day entry. Without it, the calendar prefers the active date if occupied, otherwise the start date. An overnight event ending at 00:00 does not occupy that final date.
+- Week keeps its visible window if the date already fits, otherwise it pages to include it. Day navigates to the date. Month, Agenda and Year open Day. Changes use the usual [committed state event](./events.md#calendar-state-change).
+- The command scrolls to and focuses the actual card, marker, joined all-day bar or list row. It opens the corresponding timed group or Week all-day total if necessary. A distant result can appear alongside the first 50 rows; loading more never duplicates it. There is no automatic inspector or `entry-activate` request. Press Enter to inspect.
+- `true` means the target received focus. Unknown IDs, invalid dates and unavailable targets return `false`. A later reveal, navigation, disconnect or entry-array replacement can interrupt the request. The calendar does not fetch missing data or roll back navigation. For range-based loading, navigate and load the destination first, then call `revealEntry` with the result.
+
+Try **Integrations → Staff schedule → External Toolbar** in Storybook. Page away from today, select “Volunteer briefing” and choose **Show appointment**.
+
 ### Methods and getters
 
 - **`visibleRange`** (read-only): after the first render, the last committed `{ start, end }`, half-open `[start, end)`. Includes Month grid spillover and the actual condensed-week columns, clipped to the supported civil era. Day and Month's opt-in Agenda cover one day; Year covers the active year. These are civil dates, normally `YYYY-MM-DD`, not UTC timestamps. The exclusive end alone may be `10000-01-01`; handle it explicitly or compare parsed civil dates, not unqualified string order.

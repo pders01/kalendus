@@ -28,7 +28,9 @@ import { entryStartMinute, prepareAgendaEntries } from './lib/agendaEntries.js';
 import { joinVisibleSpans, layoutAllDaySegments, type VisibleSpan } from './lib/allDayLayout.js';
 import './components/Year.js';
 import {
+    isValidCalendarDate,
     isValidCalendarTime,
+    civilDayDifference,
     normalizeEntries,
     expandEntries,
     civilDateKey,
@@ -103,6 +105,7 @@ type DensityList = {
     viewMode: 'day' | 'week';
     activeDay: string;
     key: string;
+    revealId?: string;
     timed?: {
         segmentIds: ReadonlySet<string>;
         time: CalendarTimeInterval;
@@ -405,6 +408,7 @@ export default class LMSCalendar extends LitElement {
     private _timeAnchor?: number;
     private _timeRestore?: Promise<boolean>;
     private _timeRestoreGeneration = 0;
+    private _revealGeneration = 0;
     private _resizeObserver?: ResizeObserver;
     private _containerFrame = 0;
 
@@ -1093,6 +1097,7 @@ export default class LMSCalendar extends LitElement {
         this._containerFrame = 0;
         this._timeGridHost = undefined;
         this._timeRestoreGeneration++;
+        this._revealGeneration++;
     }
 
     protected override updated(
@@ -1204,6 +1209,89 @@ export default class LMSCalendar extends LitElement {
         const scale = parseFloat(getComputedStyle(view).getPropertyValue('--minute-height'));
         const inset = scroller ? parseFloat(getComputedStyle(scroller).paddingTop) || 0 : 0;
         return scroller && scale > 0 ? (scroller.scrollTop - inset) / scale : 0;
+    }
+
+    /** Focus a loaded occurrence without activating it. Week stays Week; other views open Day. */
+    public async revealEntry(id: string, date?: CalendarDate): Promise<boolean> {
+        if (!this.isConnected || (date !== undefined && !isValidCalendarDate(date))) return false;
+        const generation = ++this._revealGeneration;
+        const requested = date && { ...date };
+        const records = this.entries;
+        let mode = this.viewMode;
+        let active = civilDateKey(this.activeDate);
+        // A host can redirect navigation or replace its data synchronously
+        // in calendar-state-change. Only the latest matching request may focus.
+        const current = () =>
+            generation === this._revealGeneration &&
+            this.viewMode === mode &&
+            civilDateKey(this.activeDate) === active &&
+            this.entries === records;
+        await this.localeReady;
+        if (!current()) return false;
+        const entry = this._processedEntries.find((item) => item.sourceId === id);
+        if (!entry) return false;
+        const occupies = (day: CalendarDate) => {
+            const offset = civilDayDifference(entry.date.start, day);
+            return offset >= 0 && offset < entry.endDayExclusive - entry.startDay;
+        };
+        const day = requested ?? (occupies(this.activeDate) ? this.activeDate : entry.date.start);
+        if (!occupies(day)) return false;
+        const key = civilDateKey(day);
+        const root = this.shadowRoot!;
+        const width = root.firstElementChild!.clientWidth;
+        if (!width) return false;
+        this._densityList = undefined;
+        mode = mode === 'week' ? 'week' : 'day';
+        this.viewMode = mode;
+        // At first mount the initial Week may still reflect the viewport,
+        // not the embed. Only preserve an already measured visible window.
+        const resizing = Math.abs(width - this._calendarWidth) > 0.5;
+        if (mode === 'week' && resizing) this._calendarWidth = width;
+        if (mode !== 'week' || resizing || !this._expandedByISODate[key]) this.activeDate = day;
+        active = civilDateKey(this.activeDate);
+        await this.updateComplete;
+        await this._timeRestore;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        if (!current()) return false;
+        const reveal = (target: Element) =>
+            target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        let target: HTMLElement | undefined = [...root.querySelectorAll('lms-calendar-entry')].find(
+            (card) =>
+                card.eventId === id && (entry.isAllDay || civilDateKey(card.date!.start) === key),
+        );
+        if (!target) {
+            const bucket = this._expandedByISODate[key];
+            if (!bucket) return false;
+            if (entry.isAllDay) {
+                await this._showDensityList(day, `all-day:${key}`, undefined, id);
+            } else {
+                const timed = bucket.filter((item) => !item.isAllDay);
+                const index = timed.findIndex((item) => item.sourceId === id);
+                if (index < 0) return false;
+                const { layout, denseGroups } = this._timedLayout(
+                    timed,
+                    mode === 'day' ? 1 : this._weekContext().visibleLength,
+                );
+                const group = denseGroups.get(layout.boxes[index].group);
+                if (!group) return false;
+                const panel = this._timedGroup(timed, group.indices, layout);
+                const button = root.querySelector<HTMLElement>(`[data-density-key="${panel.key}"]`);
+                if (!button) return false;
+                reveal(button);
+                await panel.show(button, id);
+            }
+            target = [...root.querySelectorAll<HTMLElement>('.agenda-event')].find(
+                (row) => row.dataset.eventId === id,
+            );
+        }
+        if (!target || !current()) return false;
+        reveal(target);
+        // A full-day continuation can already cover the entire scrollport
+        // while its label is far above it. Marker labels can also be offset.
+        const title = target.shadowRoot?.querySelector('.title');
+        if (title) reveal(title);
+        target.focus({ preventScroll: true });
+        return root.activeElement === target;
     }
 
     /** Scroll a measured Day/Week timeline only. Later requests supersede earlier ones. */
@@ -2247,6 +2335,7 @@ export default class LMSCalendar extends LitElement {
                 expanded: this._agendaExpanded,
                 allDayOnly: !!list && !list.timed,
                 segmentIds: list?.timed?.segmentIds,
+                revealId: list?.revealId,
             },
         );
         const mixed = accordion && allDay.length > 0 && timed.length > 0;
@@ -2629,12 +2718,7 @@ export default class LMSCalendar extends LitElement {
         };
     }
 
-    private _renderTimedDay(
-        dayEntries: ExpandedCalendarEntry[],
-        slot: string,
-        offset: number,
-        columns: number,
-    ) {
+    private _timedLayout(dayEntries: ExpandedCalendarEntry[], columns: number) {
         // Cache key from the day being rendered (all entries share the same date)
         const cacheKey = `${civilDateKey(dayEntries[0].date.start)}:${this.timedEntryPresentation}`;
         const useMarkers = this.timedEntryPresentation === 'marker';
@@ -2653,6 +2737,16 @@ export default class LMSCalendar extends LitElement {
         const columnWidth = this._timeGridColumnWidth || this._calendarWidth / columns;
         const denseGroups = getDenseTimedGroups(layout, columnWidth, this._densityMinimumWidth);
 
+        return { layout, denseGroups, useMarkers };
+    }
+
+    private _renderTimedDay(
+        dayEntries: ExpandedCalendarEntry[],
+        slot: string,
+        offset: number,
+        columns: number,
+    ) {
+        const { layout, denseGroups, useMarkers } = this._timedLayout(dayEntries, columns);
         // Column lanes never paint over each other. Unreadable connected
         // display groups have a real disclosure action, not a fake event.
         return dayEntries.flatMap((entry, index) => {
@@ -2702,13 +2796,7 @@ export default class LMSCalendar extends LitElement {
         });
     }
 
-    private _renderDensityGroup(
-        entries: ExpandedCalendarEntry[],
-        indices: number[],
-        layout: LayoutResult,
-        slot: string,
-        inset: number,
-    ): EntryRender {
+    private _timedGroup(entries: ExpandedCalendarEntry[], indices: number[], layout: LayoutResult) {
         let first = 1440,
             last = 0,
             top = Infinity,
@@ -2725,6 +2813,45 @@ export default class LMSCalendar extends LitElement {
             start: { hour: Math.floor(first / 60), minute: first % 60 },
             end: { hour: Math.floor(last / 60), minute: last % 60 },
         };
+        const key = `${civilDateKey(date)}:${first}:${last}`;
+        const show = (button: HTMLElement, revealId?: string) => {
+            const view = this.shadowRoot!.querySelector('.time-grid')!.getBoundingClientRect();
+            const rect = button.getBoundingClientRect();
+            const frame = this.getBoundingClientRect();
+            const top = Math.max(0, frame.top, view.top);
+            const bottom = Math.min(innerHeight, frame.bottom, view.bottom);
+            const above = rect.top + rect.bottom > top + bottom;
+            return this._showDensityList(
+                date,
+                key,
+                {
+                    segmentIds: new Set(indices.map((index) => entries[index].segmentId)),
+                    time,
+                    above,
+                    inset: above ? top - view.top : view.bottom - bottom,
+                    leading:
+                        rect.width < view.width / 2 &&
+                        rect.left + rect.right > view.left + view.right !==
+                            (this.getAttribute('dir') === 'rtl'),
+                },
+                revealId,
+            );
+        };
+        return { date, time, key, first, last, top, bottom, show };
+    }
+
+    private _renderDensityGroup(
+        entries: ExpandedCalendarEntry[],
+        indices: number[],
+        layout: LayoutResult,
+        slot: string,
+        inset: number,
+    ): EntryRender {
+        const { date, time, key, first, last, top, bottom, show } = this._timedGroup(
+            entries,
+            indices,
+            layout,
+        );
         let style = timedPositionCSS(
             {
                 x: 0,
@@ -2740,7 +2867,6 @@ export default class LMSCalendar extends LitElement {
         const format = getMessageFormatters(this.locale);
         const count = format.eventCount(indices.length);
         const range = this._timeLabel(time);
-        const key = `${civilDateKey(date)}:${first}:${last}`;
         const label = format.eventLabel(
             count,
             formatLocalizedDate(date.day, date.month, date.year, this.locale),
@@ -2758,23 +2884,7 @@ export default class LMSCalendar extends LitElement {
                 aria-expanded=${expanded} aria-controls=${expanded ? 'timed-panel' : nothing}
                 @click=${(event: Event) => {
                     if (expanded) return this._closeDensityList();
-                    const view =
-                        this.shadowRoot!.querySelector('.time-grid')!.getBoundingClientRect();
-                    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-                    const frame = this.getBoundingClientRect();
-                    const top = Math.max(0, frame.top, view.top);
-                    const bottom = Math.min(innerHeight, frame.bottom, view.bottom);
-                    const above = rect.top + rect.bottom > top + bottom;
-                    return this._showDensityList(date, key, {
-                        segmentIds: new Set(indices.map((index) => entries[index].segmentId)),
-                        time,
-                        above,
-                        inset: above ? top - view.top : view.bottom - bottom,
-                        leading:
-                            rect.width < view.width / 2 &&
-                            rect.left + rect.right > view.left + view.right !==
-                                (this.getAttribute('dir') === 'rtl'),
-                    });
+                    return show(event.currentTarget as HTMLElement);
                 }}>
                 <strong>${count}</strong>
                 <span class="group-meta" aria-hidden="true"><bdi>${range}</bdi></span>
@@ -2783,7 +2893,12 @@ export default class LMSCalendar extends LitElement {
         };
     }
 
-    private async _showDensityList(date: CalendarDate, key: string, timed?: DensityList['timed']) {
+    private async _showDensityList(
+        date: CalendarDate,
+        key: string,
+        timed?: DensityList['timed'],
+        revealId?: string,
+    ) {
         const { viewMode, activeDate } = this;
         if (viewMode !== 'day' && viewMode !== 'week') return;
         const list: DensityList = {
@@ -2791,6 +2906,7 @@ export default class LMSCalendar extends LitElement {
             viewMode,
             activeDay: civilDateKey(activeDate),
             key,
+            revealId,
             timed,
         };
         this._densityList = list;
@@ -2801,7 +2917,10 @@ export default class LMSCalendar extends LitElement {
             panel.scrollTop = 0;
             panel.querySelector<HTMLElement>('#agenda-events')!.scrollTop = 0;
         }
-        this.shadowRoot?.querySelector<HTMLElement>('#agenda-date')?.focus({ preventScroll: true });
+        if (!revealId)
+            this.shadowRoot
+                ?.querySelector<HTMLElement>('#agenda-date')
+                ?.focus({ preventScroll: true });
     }
 
     private async _showMoreAgenda(event: Event) {
