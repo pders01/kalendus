@@ -79,18 +79,71 @@ describe('Timed layout data', () => {
             interval('late point', 1439, 1439),
         ]);
         const geometry = { minuteHeight: 44 / 60, eventMinHeight: 44 };
-        const { boxes: markers } = layoutTimedEntries(input, geometry, true);
-        const { boxes: cards } = layoutTimedEntries(input, geometry, false);
+        const markers = layoutTimedEntries(input, geometry, true);
+        const cards = layoutTimedEntries(input, geometry, false);
 
-        expect(markers[1].y).to.equal(1380 * geometry.minuteHeight);
-        expect(markers[1].y + markers[1].height).to.be.closeTo(1440 * geometry.minuteHeight, 1e-9);
-        for (const boxes of [markers, cards]) {
+        expect(markers.boxes[1].y).to.equal(1380 * geometry.minuteHeight);
+        expect(markers.boxes[1].y + markers.boxes[1].height).to.be.closeTo(
+            1440 * geometry.minuteHeight,
+            1e-9,
+        );
+        for (const layout of [markers, cards]) {
+            const { boxes } = layout;
             expect(boxes.map((box) => box.durationMinutes)).to.deep.equal([60, 60]);
             expect(boxes.map((box) => box.columnCount)).to.deep.equal([1, 1]);
             expect(boxes[0].group).not.to.equal(boxes[1].group);
-            expect(getDenseTimedGroups(boxes, 150, 128).size).to.equal(0);
+            expect(getDenseTimedGroups(layout, 150, 128).size).to.equal(0);
         }
         expect(input[1].time).to.deep.equal({ start: at(1439), end: at(1439) });
+    });
+
+    it('separates a minimum-only bridge without changing wide lanes or input order', () => {
+        const input = segments([
+            interval('Product review', 600, 690),
+            interval('Standup', 540, 555),
+            interval('Release planning', 570, 630),
+            interval('Check-in', 660, 690),
+        ]);
+        const minuteHeight = 61 / 60;
+        for (const eventMinHeight of [39, 40, 44]) {
+            for (const marker of [false, true]) {
+                const layout = layoutTimedEntries(input, { minuteHeight, eventMinHeight }, marker);
+                const narrow = getDenseTimedGroups(layout, 159.86, 128);
+                expect(narrow.size).to.equal(1);
+                const [group] = narrow.values();
+                expect(group.leading).to.equal(1);
+                expect(group.indices).to.deep.equal([0, 2, 3]);
+                expect(30.5 + group.inset).to.be.closeTo(eventMinHeight + 1, 1e-9);
+                expect(getDenseTimedGroups(layout, 256, 128).size).to.equal(0);
+                expect(layout.boxes.map((box) => box.width)).to.deep.equal([50, 50, 50, 50]);
+            }
+            expect(gainsTimedDetail(input, 0.48, minuteHeight, eventMinHeight, 160, 128)).to.equal(
+                true,
+            );
+        }
+    });
+
+    it('keeps the count intact without a real gap or enough room for both targets', () => {
+        for (const [end, next, last] of [
+            [575, 570, 690],
+            [570, 570, 690],
+            [555, 570, 625],
+            [545, 550, 690],
+        ]) {
+            const input = segments([
+                interval('first', 540, end),
+                interval('second', next, last),
+                interval('third', 600, last),
+            ]);
+            const layout = layoutTimedEntries(
+                input,
+                { minuteHeight: 1, eventMinHeight: 44 },
+                false,
+            );
+            expect([...getDenseTimedGroups(layout, 160, 128).values()]).to.deep.equal([
+                { indices: [0, 1, 2], inset: 0 },
+            ]);
+        }
     });
 
     it('prefers scrollable detail when fitting creates or joins groups', () => {
@@ -119,13 +172,14 @@ describe('Timed layout data', () => {
             interval('a', 540, 570),
             interval('b', 560, 590),
         ]);
-        const { boxes } = layoutTimedEntries(input, geometry, false);
-        expect(boxes.map((box) => box.columnCount)).to.deep.equal([2, 1, 2, 2]);
-        expect(getDenseTimedGroups(boxes, 256, 128).size).to.equal(0);
-        expect([...getDenseTimedGroups(boxes, 255, 128)]).to.deep.equal([
-            [boxes[0].group, [0, 2, 3]],
-        ]);
-        expect([...getDenseTimedGroups(boxes, 100, 128).values()]).to.deep.equal([[0, 2, 3]]);
+        const layout = layoutTimedEntries(input, geometry, false);
+        expect(layout.boxes.map((box) => box.columnCount)).to.deep.equal([2, 1, 2, 2]);
+        expect(getDenseTimedGroups(layout, 256, 128).size).to.equal(0);
+        for (const width of [255, 100]) {
+            expect([...getDenseTimedGroups(layout, width, 128)]).to.deep.equal([
+                [layout.boxes[0].group, { indices: [0, 2, 3], inset: 0 }],
+            ]);
+        }
     });
 });
 

@@ -298,6 +298,78 @@ describe('Experimental presentation variants', () => {
             expect(menu.open).to.equal(false);
         });
 
+        it(`keeps a short meeting reachable before a dense Week group (${presentation})`, async () => {
+            const wednesday = { year: 2026, month: 9, day: 2 };
+            const day = { start: wednesday, end: wednesday };
+            const meetings = [
+                timed('Standup', 540, 555),
+                timed('Release planning', 570, 630),
+                timed('Product review', 600, 690),
+                timed('Check-in', 660, 690),
+            ].map((entry) => ({ ...entry, date: day }));
+            const supplied = [
+                { id: 'notice', kind: 'all-day', heading: 'Notice', date: day },
+                ...meetings,
+            ];
+            const calendar = await fixture<Calendar>(html`<lms-calendar locale="en" view-mode="week"
+                .activeDate=${wednesday} .entries=${supplied} .timedEntryPresentation=${presentation}
+                .scrollTimeGrid=${presentation === 'marker'} style="width:1207px;height:888px;font:15px system-ui;
+                    --time-column-width:64px;--entry-font-size:12.75px"></lms-calendar>`);
+            await settle(calendar);
+            const root = calendar.shadowRoot!;
+            const columns = view(calendar).shadowRoot!.querySelectorAll('.day-column');
+            expect(columns).to.have.length(7);
+            const width = () => columns[2].getBoundingClientRect().width;
+            expect(width()).to.be.closeTo(160, 3);
+            expect(scale(calendar) * 60).to.be.closeTo(61, 4);
+            const group = root.querySelector<HTMLButtonElement>('.time-group')!;
+            expect(group.textContent).to.include('3 events');
+            expect(group.dataset.densityKey).to.equal('2026-09-02:570:690');
+            const [standup] = entries(calendar);
+            expect(standup.canonicalEntry).to.equal(meetings[0]);
+            expect(standup.getBoundingClientRect().width).to.be.closeTo(width(), 1.1);
+            expect(standup.getBoundingClientRect().height).to.be.at.least(39 - 0.1);
+            expect(group.getBoundingClientRect().height).to.be.at.least(44);
+            expect(group.getBoundingClientRect().top).to.be.greaterThan(
+                standup.getBoundingClientRect().bottom,
+            );
+            let activated: CalendarEntry | undefined;
+            calendar.addEventListener('entry-activate', (event) => {
+                event.preventDefault();
+                activated = event.detail.entry;
+            });
+            standup.focus();
+            await sendKeys({ press: 'Enter' });
+            expect(activated).to.equal(meetings[0]);
+            group.click();
+            await settle(calendar);
+            expect(
+                [...root.querySelectorAll<HTMLElement>('.agenda-event')].map(
+                    (row) => row.dataset.eventId,
+                ),
+            ).to.deep.equal(meetings.slice(1).map((entry) => entry.id));
+            await sendKeys({ press: 'Escape' });
+            await settle(calendar);
+            expect(root.activeElement).to.equal(group);
+
+            calendar.scrollTimeGrid = true;
+            calendar.style.width = '1900px';
+            await settle(calendar);
+            expect(root.querySelector('.time-group')).to.equal(null);
+            expect(entries(calendar)).to.have.length(4);
+            for (const entry of entries(calendar)) {
+                expect(entry.getBoundingClientRect().width).to.be.closeTo(width() / 2, 0.6);
+            }
+
+            // All four must group with oversized previews. Losing the last
+            // measurable card must not flip the decision on the next update.
+            calendar.style.setProperty('--entry-min-height', '66px');
+            calendar.style.width = '1207px';
+            await settle(calendar);
+            expect(entries(calendar)).to.have.length(0);
+            expect(root.querySelector('.time-group')!.textContent).to.include('4 events');
+        });
+
         it(`discloses exactly the same canonical dense events (${presentation})`, async () => {
             const supplied = Array.from({ length: 6 }, (_, i) => timed(`dense-${i}`, 540, 600));
             const calendar = await make(supplied, 'day', 390);

@@ -1,10 +1,5 @@
 import type { ExpandedCalendarEntry } from './calendarModel.js';
-import {
-    getMinimumDisplayMinutes,
-    layoutColumns,
-    type GridConfig,
-    type LayoutBox,
-} from './LayoutCalculator.js';
+import { getMinimumDisplayMinutes, layoutColumns, type GridConfig } from './LayoutCalculator.js';
 
 type TimedSegment = Pick<ExpandedCalendarEntry, 'segmentId' | 'time'>;
 
@@ -27,24 +22,72 @@ export function layoutTimedEntries(
             endTime: end,
         };
     });
-    return layoutColumns(events, geometry);
+    const { boxes } = layoutColumns(events, geometry);
+    return { boxes, entries, minuteHeight: geometry.minuteHeight };
+}
+
+type TimedLayout = ReturnType<typeof layoutTimedEntries>;
+
+interface Disclosure {
+    indices: number[];
+    leading?: number;
+    inset: number;
+}
+
+/** A minimum-height preview can bridge a real gap into a later cluster.
+ * Keep that preview at its true start and use slack inside the disclosure
+ * for its trailing edge. Never move a meeting or shorten either target. */
+function separateLeadingEntry({ boxes, entries, minuteHeight }: TimedLayout, group: Disclosure) {
+    const { indices } = group;
+    if (indices.length < 3) return;
+    const first = indices.reduce((a, b) => (boxes[a].y <= boxes[b].y ? a : b));
+    const head = boxes[first];
+    const endY = (index: number) => {
+        const { end } = entries[index].time!;
+        return (end.hour * 60 + end.minute) * minuteHeight;
+    };
+    let next = Infinity;
+    let last = 0;
+    for (const index of indices) {
+        if (index === first) continue;
+        next = Math.min(next, boxes[index].y);
+        last = Math.max(last, endY(index));
+    }
+    // Allow a pixel for independent CSS rounding of the two targets.
+    const inset = head.y + head.height - next + 1;
+    // Keep the button close to its labelled start, and inside the real range.
+    if (
+        endY(first) >= next ||
+        inset > head.height / 2 ||
+        last - next - inset < Math.max(44, head.height)
+    )
+        return;
+    group.leading = first;
+    group.inset = inset;
+    indices.splice(indices.indexOf(first), 1);
 }
 
 /** Groups that need disclosure, with segment indices in render order. */
 export function getDenseTimedGroups(
-    boxes: readonly LayoutBox[],
+    layout: TimedLayout,
     columnWidth: number,
     minimumLaneWidth: number,
 ) {
-    const groups = new Map<number, number[]>();
-    boxes.forEach((box, index) => {
+    const groups = new Map<number, Disclosure>();
+    layout.boxes.forEach((box, index) => {
         const lanes = box.columnCount ?? 1;
         if (lanes > 1 && columnWidth / lanes < minimumLaneWidth) {
-            const indices = groups.get(box.group) ?? [];
-            indices.push(index);
-            groups.set(box.group, indices);
+            let group = groups.get(box.group);
+            if (!group) {
+                group = { indices: [], inset: 0 };
+                groups.set(box.group, group);
+            }
+            group.indices.push(index);
         }
     });
+    if (columnWidth < 2 * minimumLaneWidth) {
+        for (const group of groups.values()) separateLeadingEntry(layout, group);
+    }
     return groups;
 }
 
@@ -58,10 +101,14 @@ export function gainsTimedDetail(
     minimumLaneWidth: number,
 ): boolean {
     const cost = (minuteHeight: number) => {
-        const { boxes } = layoutTimedEntries(entries, { minuteHeight, eventMinHeight }, false);
+        const layout = layoutTimedEntries(entries, { minuteHeight, eventMinHeight }, false);
         let hiddenPairs = 0;
-        for (const { length } of getDenseTimedGroups(boxes, columnWidth, minimumLaneWidth).values())
-            hiddenPairs += length * (length - 1);
+        for (const { indices } of getDenseTimedGroups(
+            layout,
+            columnWidth,
+            minimumLaneWidth,
+        ).values())
+            hiddenPairs += indices.length * (indices.length - 1);
         return hiddenPairs;
     };
     const fitted = cost(fit);

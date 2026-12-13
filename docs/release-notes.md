@@ -12,6 +12,7 @@ section: Help & releases
 
 - [External toolbar and timeline positioning](./library-usage.md#external-toolbar-unreleased): opt out of the header, page with `navigate()`, read the committed `rangeTitle`, jump to a wall-clock time or display a local now line.
 - [Entry activation](./events.md#entry-activate) includes an optional viewport anchor. [Timed styling](./css-tokens.md#timed-integration-tokens-unreleased) supports per-entry tint and compact resize grips. Existing resize targets are unchanged.
+- [Day and Week](./layout-and-positioning.md#entry-overlap-handling) can keep a short first appointment directly accessible above a later group without reducing either target.
 
 ## 0.14.0
 

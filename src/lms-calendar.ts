@@ -384,7 +384,7 @@ export default class LMSCalendar extends LitElement {
     private _expandedByISODate: Record<string, ExpandedCalendarEntry[]> = {};
 
     /** Day/week view: cached LayoutCalculator results keyed by ISO date. */
-    private _layoutCache = new Map<string, LayoutResult>();
+    private _layoutCache = new Map<string, ReturnType<typeof layoutTimedEntries>>();
 
     /** Day/week view: cached all-day placements keyed by week/day key. */
     private _allDayLayoutCache = new Map<
@@ -1305,6 +1305,12 @@ export default class LMSCalendar extends LitElement {
             column?.getBoundingClientRect().width ??
             ((control?.getBoundingClientRect().width ?? 0) * 100) / widthPercent;
         const hostFont = pixels(getComputedStyle(this).fontSize) || 16;
+        // If disclosure removes the last sample, dropping its measured floor
+        // can immediately bring the same card back and loop indefinitely.
+        const retainMinimum =
+            !control &&
+            hostFont === this._timeGridFont &&
+            Math.abs(columnWidth - this._timeGridColumnWidth) <= 0.5;
         this._timeGridFont = hostFont;
         this._densityMinimumWidth = Math.max(128, hostFont * 8);
         const insets =
@@ -1324,7 +1330,8 @@ export default class LMSCalendar extends LitElement {
             (time?.getBoundingClientRect().width ?? 0) + pixels(style?.fontSize) * 3 + gap + insets;
         const forceStack = columnWidth > 0 && columnWidth < Math.max(rowMinimum, hostFont * 12);
         const minimum = Math.max(
-            24,
+            retainMinimum ? this._timeGridMinimum : 0,
+            matchMedia('(pointer: coarse)').matches ? 44 : 24,
             Math.ceil(hostFont * 2.6),
             pixels(style?.minHeight),
             pixels(contentStyle?.minBlockSize),
@@ -2644,21 +2651,26 @@ export default class LMSCalendar extends LitElement {
         }
 
         const columnWidth = this._timeGridColumnWidth || this._calendarWidth / columns;
-        const denseGroups = getDenseTimedGroups(
-            layout.boxes,
-            columnWidth,
-            this._densityMinimumWidth,
-        );
+        const denseGroups = getDenseTimedGroups(layout, columnWidth, this._densityMinimumWidth);
 
         // Column lanes never paint over each other. Unreadable connected
         // display groups have a real disclosure action, not a fake event.
         return dayEntries.flatMap((entry, index) => {
-            const layoutBox = layout.boxes[index];
-            const group = denseGroups.get(layoutBox.group);
-            if (group)
-                return index === group[0]
-                    ? [this._renderDensityGroup(dayEntries, group, layout, slot)]
+            const box = layout.boxes[index];
+            const group = denseGroups.get(box.group);
+            if (group && index !== group.leading)
+                return index === group.indices[0]
+                    ? [
+                          this._renderDensityGroup(
+                              dayEntries,
+                              group.indices,
+                              layout,
+                              slot,
+                              group.inset,
+                          ),
+                      ]
                     : [];
+            const layoutBox = group ? { ...box, x: 0, width: 100 } : box;
             const globalIndex = offset + index;
 
             const accessibility = slotAccessibility({
@@ -2695,6 +2707,7 @@ export default class LMSCalendar extends LitElement {
         indices: number[],
         layout: LayoutResult,
         slot: string,
+        inset: number,
     ): EntryRender {
         let first = 1440,
             last = 0,
@@ -2712,7 +2725,7 @@ export default class LMSCalendar extends LitElement {
             start: { hour: Math.floor(first / 60), minute: first % 60 },
             end: { hour: Math.floor(last / 60), minute: last % 60 },
         };
-        const style = timedPositionCSS(
+        let style = timedPositionCSS(
             {
                 x: 0,
                 width: 100,
@@ -2723,6 +2736,7 @@ export default class LMSCalendar extends LitElement {
             },
             time,
         );
+        if (inset) style += `; padding-block-start: ${inset}px`;
         const format = getMessageFormatters(this.locale);
         const count = format.eventCount(indices.length);
         const range = this._timeLabel(time);

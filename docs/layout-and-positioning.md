@@ -146,6 +146,8 @@ Explicit timed entries instead describe one continuous interval with an exclusiv
 
 Day and Week use `layoutColumns()` to assign reusable side-by-side lanes. Collision checks include the card’s readable minimum height, so even appointments that do not overlap in time can need separate lanes when the timeline fits all 24 hours. A count means those cards cannot all fit at the current scale and column width; it does not mean all listed events happen at once.
 
+**Unreleased:** When two readable lanes won’t fit, a short first appointment can still appear separately above a group of later events. For example, a 09:00–09:15 Standup can stay visible above a count for three meetings starting at 09:30, even if its minimum display height extends past 09:30. This requires a real gap and enough space for both targets. The count still shows the meetings’ actual time range.
+
 If the lanes are too narrow, a count opens exactly the advertised timed occurrences, not unrelated events from that date. Unlike a Week all-day total, the timed count opens a bounded panel while leaving the time grid mounted. This does not change the active date or visible range. Closing the panel or pressing Escape returns focus to the count if it is still sufficiently visible; otherwise focus falls back to the timeline rather than pulling the count into view.
 
 The internal `LayoutCalculator` defaults to legacy cascade when called without a layout mode; the calendar imports the column path directly. No synthetic exportable density events are introduced. Visible minimum-height previews may be taller than an event's true duration; their localized start/end range remains authoritative.
