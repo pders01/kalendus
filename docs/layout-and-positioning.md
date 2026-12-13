@@ -108,6 +108,8 @@ Without `kind`, the calendar first validates any supplied daily time window. A l
 
 All-day events are packed into lanes to avoid overlap. Sparse Week shows one bar per visible occurrence, with open edges if it continues outside the window. Week shows per-date all-day totals instead of bars when a column has less than about seven times the calendar font size in usable width or more than three rows are needed. A multi-day occurrence counts on each date it occupies. The total opens an all-day-only list for that date **in place of the Week grid**, without changing the active date, view mode, or visible range. Closing it remounts the grid and restores its prior timed position; focus returns to the count if it still exists, otherwise to the view.
 
+**Unreleased:** Escape also closes the all-day list. In shallow Week embeds the single row of totals scrolls with the day headings instead of being clipped to 35% of the grid. The calendar brings the list heading and returning count into view within its own scroll area.
+
 Day retains an internally scrolling all-day band separate from its timeline. The default `--all-day-row-height: max(24px, 1.5rem)` scales with document text size; keep the row tall enough when overriding it.
 
 Month measures each cell's preview budget rather than imposing an unconditional two-entry limit. Adjacent visible dates of an all-day event share a bar within a week row; bars split where the lane does not fit. Hidden all-day and timed previews both contribute to that date's `+N`. Compact date controls announce the date and total activity. Enlarged text may require horizontal panning within the Month grid.

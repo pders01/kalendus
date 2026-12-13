@@ -662,6 +662,99 @@ test('returns from a dense all-day list to the same part of a shallow Week', asy
     await expect.poll(async () => Math.abs((await visibleMinute()) - before)).toBeLessThan(2);
 });
 
+// macOS WebKit needs Option+Tab to include native buttons.
+const buttonTab = (browser: string) =>
+    browser === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+
+test('keeps the all-day list and its return focus visible in a 400 × 220 Week', async ({
+    page,
+    browserName,
+}) => {
+    await page.setViewportSize({ width: 432, height: 252 });
+    await page.goto(
+        `${story('calendar-viewport-matrix--week')}&args=events:dense;locale:ar;fontSize:24`,
+    );
+    const calendar = page.locator('lms-calendar');
+    const count = calendar.locator('.all-day-count').first();
+    const list = calendar.locator('[data-density-list]');
+    const close = list.locator('.density-list-close');
+    const timeline = calendar.locator('lms-calendar-week .timeline');
+    const tab = buttonTab(browserName);
+    await expect(count).toBeVisible();
+    // Give the page room to scroll in either direction, unlike a bare iframe.
+    await page.evaluate(() => {
+        document.body.style.borderBlock = '300px solid transparent';
+        window.scrollTo(0, 300);
+    });
+    await calendar.evaluate((el: Calendar) => el.scrollToTime({ hour: 9, minute: 0 }));
+    const position = () => timeline.evaluate((el) => el.scrollTop);
+    const initial = await position();
+    expect(initial).toBeGreaterThan(0);
+    await count.scrollIntoViewIfNeeded();
+    await count.focus();
+    const pageTop = await page.evaluate(() => window.scrollY);
+    expect(pageTop).toBeGreaterThan(0);
+    for (const key of ['Enter', 'Escape']) {
+        await page.keyboard.press('Enter');
+        const heading = list.getByRole('heading').first();
+        await expect(heading).toBeFocused();
+        await expect(heading).toBeInViewport({ ratio: 0.99 });
+        await expect(close).toBeInViewport({ ratio: 0.99 });
+        await page.keyboard.press(tab);
+        await expect(close).toBeFocused();
+        if (key === 'Escape') {
+            await page.keyboard.press(tab);
+            const first = list.locator('.agenda-event').first();
+            await expect(first).toBeFocused();
+            await expect(first).toBeInViewport({ ratio: 0.8 });
+        }
+        await page.keyboard.press(key);
+        await expect(list).toHaveCount(0);
+        await expect(count).toBeFocused();
+        await expect(count).toBeInViewport({ ratio: 0.99 });
+        await expect.poll(position).toBeCloseTo(initial, 0);
+        expect(await page.evaluate(() => window.scrollY)).toBe(pageTop);
+    }
+});
+
+test('keeps the focused timed row visible when the panel changes scroll containers', async ({
+    page,
+    browserName,
+}) => {
+    const size = (height: number) => page.setViewportSize({ width: 360, height });
+    await size(640);
+    await page.goto(
+        `${story('calendar-viewport-matrix--week')}&args=events:dense;locale:ar;fontSize:24`,
+    );
+    const calendar = page.locator('lms-calendar');
+    const timeline = calendar.locator('lms-calendar-week .timeline');
+    const group = calendar.locator('.time-group').last();
+    await group.scrollIntoViewIfNeeded();
+    await group.focus();
+    const before = await timeline.evaluate((el) => el.scrollTop);
+    await page.keyboard.press('Enter');
+    const panel = calendar.locator('#timed-panel');
+    const rows = panel.locator('#agenda-events');
+    const last = rows.locator('.agenda-event').last();
+    await expect(panel.getByRole('heading')).toBeFocused();
+    const tab = buttonTab(browserName);
+    const steps = 1 + (await rows.locator('.agenda-event').count());
+    for (let i = 0; i < steps; i++) await page.keyboard.press(tab);
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport({ ratio: 0.8 });
+    for (const height of [685, 640]) {
+        await size(height);
+        await expect(rows).toHaveCSS('overflow-y', height === 685 ? 'auto' : 'visible');
+        await expect(last).toBeInViewport({ ratio: 0.99 });
+        await expect(last).toBeFocused();
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    }
+    await page.keyboard.press('Escape');
+    await expect(group).toBeFocused();
+    await expect(group).toBeInViewport({ ratio: 0.99 });
+    expect(await timeline.evaluate((el) => el.scrollTop)).toBeCloseTo(before, 0);
+});
+
 test('keeps separate appointments visible as Week gains enough space to fit the day', async ({
     page,
 }, info) => {

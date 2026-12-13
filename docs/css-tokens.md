@@ -206,7 +206,7 @@ Use the dimension, Week count, and Year controls rather than replacing calendar 
 | `--day-text-align`     | `center`                           | Text alignment within the Day grid                                                              |
 | `--day-padding`        | `0.5em`                            | Inline inset of time grid and date headers                                                      |
 | `--all-day-row-height` | `max(24px, 1.5rem)`                | Height of all-day rows and Month preview rows; preserve readable lines and targets              |
-| `--all-day-max-height` | `12rem`                            | Upper bound for the separate Day/Week all-day band, also capped at 35%                          |
+| `--all-day-max-height` | `12rem`                            | Day/Week all-day band limit. The additional 35% cap applies to bars, not Week totals (unreleased). |
 | `--hour-text-align`    | `center`                           | Alignment of hour labels                                                                        |
 | `--separator-border`   | `1px solid var(--separator-light)` | Border below date headers and around Week tracks; hourly lines use `--separator-light` directly |
 | `--sidebar-border`     | `1px solid var(--separator-light)` | Border along the time gutter                                                                    |

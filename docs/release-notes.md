@@ -10,6 +10,8 @@ section: Help & releases
 
 ## Unreleased
 
+- In shallow Week views, opening and closing an all-day list keeps keyboard focus visible. Escape now closes the list. Timed lists keep the focused row in view when resizing changes which part of the panel scrolls.
+
 - [Reveal an entry by ID](./library-usage.md#reveal-an-entry-by-id-unreleased) focuses a loaded appointment or a specific day of a multi-day entry, including rows behind Day and Week counts.
 - [Single-day time range selection](./events.md#single-day-time-range-selection-unreleased) adds an optional Day and Week drag preview and an exact start/end form API. Touch scrolling stays native.
 - [Empty slot activation](./events.md#empty-slot-activation-unreleased) lets a host start drafts from Day or Week clicks, taps and keyboard-accessible forms without enabling entry editing.

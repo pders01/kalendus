@@ -177,6 +177,11 @@ export default class Week extends LitElement {
             padding: 0.25em 0;
             grid-template-columns: minmax(0, 1fr);
         }
+        /* The 35% cap can clip even one count. Keep the host's height
+           limit, but let the single row scroll with the day headings. */
+        .all-day-wrapper[data-summary] {
+            max-block-size: var(--all-day-max-height, 12rem);
+        }
         .all-day-wrapper[data-summary] .all-day-day-column {
             grid-template-rows: auto;
             grid-auto-rows: auto;

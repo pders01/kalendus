@@ -727,7 +727,8 @@ export default class LMSCalendar extends LitElement {
             align-self: end;
             box-sizing: border-box;
             margin-block-end: var(--_panel-inset);
-            max-block-size: min(100%, max(9em, 46%));
+            /* Reserve space for the heading and a stacked time/title row. */
+            max-block-size: min(100%, max(11em, 46%));
             display: flex;
             flex-direction: column;
             /* Normally only the rows scroll. Extremely short embeds can also
@@ -1503,6 +1504,11 @@ export default class LMSCalendar extends LitElement {
                 if (w !== this._calendarWidth) this._calendarWidth = w;
                 const font = parseFloat(getComputedStyle(this).fontSize) || 16;
                 this._compactMonth = w < Math.max(768, font * 48);
+                // The panel and its rows trade scrolling at 14em. Keep the
+                // focused control in sight without moving the underlying grid.
+                const focus = this.shadowRoot?.activeElement;
+                const panel = focus?.closest<HTMLElement>('#timed-panel');
+                if (focus && panel) this._revealFocus(focus, panel);
             });
         });
         this._resizeObserver.observe(container);
@@ -1792,28 +1798,33 @@ export default class LMSCalendar extends LitElement {
     }
 
     private _handleTimelineFocus(event: FocusEvent) {
-        const timeline = event.composedPath()[0];
-        if (!(timeline instanceof Element) || !timeline.matches('.timeline')) return;
+        const target = event.composedPath()[0];
+        if (
+            !(target instanceof Element) ||
+            !target.matches('.timeline, .all-day-count, [data-density-list] #agenda-date')
+        )
+            return;
         const view = event.currentTarget as HTMLElement;
         requestAnimationFrame(() => {
-            if (!timeline.matches(':focus')) return;
-            // Native focus can leave a nested timeline partly clipped. Reveal it
-            // inside the calendar without scrolling the page or changing the time.
-            let { top, bottom } = timeline.getBoundingClientRect();
-            for (const port of [view, view.closest<HTMLElement>('.calendar-container')!]) {
-                const start = port.getBoundingClientRect().top + port.clientTop;
-                const end = start + port.clientHeight;
-                const before = top - start;
-                const after = bottom - end;
-                const offset = port.scrollTop;
-                if (before * after > 0)
-                    port.scrollTop += Math.abs(before) < Math.abs(after) ? before : after;
-                // Reveal only the part that the inner scrollport can show.
-                const moved = offset - port.scrollTop;
-                top = Math.max(top + moved, start);
-                bottom = Math.min(bottom + moved, end);
-            }
+            if (target.matches(':focus')) this._revealFocus(target, view);
         });
+    }
+
+    /** Scroll only the enclosing calendar ports, never the page or the timed minutes. */
+    private _revealFocus(target: Element, view: HTMLElement) {
+        const reveal = (port: HTMLElement, item: Element) => {
+            const { top, bottom } = item.getBoundingClientRect();
+            const start = port.getBoundingClientRect().top + port.clientTop;
+            const before = top - start;
+            const after = bottom - start - port.clientHeight;
+            if (before * after > 0)
+                port.scrollTop += Math.abs(before) < Math.abs(after) ? before : after;
+        };
+        const rows = target.closest<HTMLElement>('#agenda-events');
+        if (rows) reveal(rows, target);
+        reveal(view, target);
+        // In a short embed the toolbar can push the whole view out of sight.
+        reveal(view.closest<HTMLElement>('.calendar-container')!, view);
     }
 
     override render() {
@@ -2937,7 +2948,7 @@ export default class LMSCalendar extends LitElement {
     }
 
     private _handleDensityKeydown(event: KeyboardEvent) {
-        if (event.key === 'Escape' && this._densityList?.timed && !event.defaultPrevented) {
+        if (event.key === 'Escape' && this._densityList && !event.defaultPrevented) {
             event.preventDefault();
             void this._closeDensityList();
         }
