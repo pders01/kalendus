@@ -189,6 +189,43 @@ labels. These options are not automatically
 exposed by the server adapter or Expo wrapper. Invalid values normalize to their
 defaults.
 
+### External toolbar (unreleased)
+
+These controls require a build from source after 0.14.0. The default `headerMode` is
+`'builtin'`. Set `header-mode="external"` or `calendar.headerMode = 'external'` to
+remove the entire header, including the identity line, and give the space to the
+view. Use ordinary buttons beside the calendar, not synthetic header events.
+
+```html
+<section aria-labelledby="schedule-name">
+    <h2 id="schedule-name">Staff schedule</h2>
+    <h3 id="period"></h3>
+    <div role="group" aria-label="Schedule navigation" id="paging">
+        <button type="button" value="previous">Previous</button>
+        <button type="button" value="today">Today</button>
+        <button type="button" value="next">Next</button>
+    </div>
+    <lms-calendar header-mode="external"></lms-calendar>
+</section>
+```
+
+```js
+const calendar = document.querySelector('lms-calendar');
+const period = document.querySelector('#period');
+const updateHeading = () => { period.textContent = calendar.rangeTitle; };
+calendar.addEventListener('calendar-state-change', updateHeading);
+calendar.addEventListener('locale-ready', updateHeading);
+await calendar.updateComplete; // also handles a late-attached listener
+updateHeading();
+for (const button of document.querySelectorAll('#paging button')) {
+    button.addEventListener('click', () => calendar.navigate(button.value));
+}
+```
+
+- `navigate('previous' | 'next' | 'today')` uses the same paging rules as the built-in toolbar. Assign `viewMode` to switch views. Commands don't synthesize legacy button events.
+- Read-only `rangeTitle` is empty before the first render. It reflects the committed display period, not the fetch interval. Month ignores spillover, accordion Agenda shows a single date, and condensed Week retains the full-week title and its own visible-column controls. Use the event's `detail.range` for loading. Locale-only changes refresh the heading via `locale-ready` without an extra navigation event.
+- Give the surrounding section a visible name, label the controls, and keep keyboard focus on the initiating button. For view buttons, update `aria-pressed` from the committed view. The calendar retains its own named region and polite range announcement; don't add a second live region.
+
 ### Methods and getters
 
 - **`visibleRange`** (read-only): after the first render, the last committed `{ start, end }`, half-open `[start, end)`. Includes Month grid spillover and the actual condensed-week columns, clipped to the supported civil era. Day and Month's opt-in Agenda cover one day; Year covers the active year. These are civil dates, normally `YYYY-MM-DD`, not UTC timestamps. The exclusive end alone may be `10000-01-01`; handle it explicitly or compare parsed civil dates, not unqualified string order.

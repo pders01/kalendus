@@ -400,6 +400,24 @@ window.smoke = { calendar, states, localeResults, localeErrors, registered: cale
                 ]);
                 await group.waitFor({ state: 'detached' });
 
+                // Verify the public host contract survives property mangling.
+                const external = await calendar.evaluate(async (element) => {
+                    const initial = element.rangeTitle;
+                    element.headerMode = 'external';
+                    element.navigate('next');
+                    await element.updateComplete;
+                    return {
+                        initial,
+                        title: element.rangeTitle,
+                        start: element.visibleRange.start,
+                    };
+                });
+                assert.ok(
+                    external.initial && external.title && external.initial !== external.title,
+                );
+                assert.equal(external.start, '2026-11-18');
+                assert.equal(await calendar.locator('lms-calendar-header').count(), 0);
+
                 await page.goto(`${url}quick-start.html`);
                 const quickStart = page.locator('lms-calendar');
                 await quickStart.locator('lms-calendar-month').waitFor();
@@ -538,10 +556,12 @@ const calendar: Calendar = document.createElement('lms-calendar');
 const view: ViewMode = 'week';
 calendar.entries = entries;
 calendar.viewMode = view;
+calendar.headerMode = 'external';
+calendar.navigate('next');
 calendar.activeDate = { year: 2026, month: 3, day: 8 };
 calendar.addEventListener('calendar-state-change', event => {
     const state: CalendarState = event.detail;
-    console.log(state.range.start, state.range.end, calendar.visibleRange);
+    console.log(state.range.start, state.range.end, calendar.visibleRange, calendar.rangeTitle);
 });
 calendar.addEventListener('entry-activate', event => {
     console.log(event.detail.entry.id);

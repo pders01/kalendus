@@ -8,6 +8,10 @@ section: Help & releases
 
 # Release Notes
 
+## Unreleased
+
+- [External toolbar](./library-usage.md#external-toolbar-unreleased): opt out of the header, page with `navigate()`, read the committed `rangeTitle`.
+
 ## 0.14.0
 
 Published on npm as [`@jpahd/kalendus@0.14.0`](https://www.npmjs.com/package/@jpahd/kalendus/v/0.14.0). The [v0.14.0 source tag](https://github.com/pders01/kalendus/tree/v0.14.0) identifies the tested release commit. The optional server and Expo bridge remain source integrations.

@@ -8,7 +8,7 @@ import LMSCalendarContext from './components/Context.js';
 import LMSCalendarDay from './components/Day.js';
 import LMSCalendarEntry, { generatedDisplayDates } from './components/Entry.js';
 import { downloadEntryIcs } from './components/entryExport.js';
-import LMSCalendarHeader from './components/Header.js';
+import LMSCalendarHeader, { formatRangeTitle } from './components/Header.js';
 import './components/Context.js';
 import LMSCalendarMenu from './components/Menu.js';
 import './components/Day.js';
@@ -115,6 +115,17 @@ export default class LMSCalendar extends LitElement {
     /** Optional title displayed in the calendar header. */
     @property({ type: String })
     heading?: string;
+
+    /** External controls replace the complete toolbar, not the labeled view. */
+    @property({ attribute: 'header-mode' })
+    headerMode: 'builtin' | 'external' = 'builtin';
+
+    private _rangeTitle = '';
+
+    /** Localized period heading of the last render, independent of fetch spillover. */
+    get rangeTitle(): string {
+        return this._rangeTitle;
+    }
 
     /**
      * First day of the week.
@@ -1360,6 +1371,7 @@ export default class LMSCalendar extends LitElement {
             this._timeAnchor = this._timePosition(previousGrid);
         const focused = this.shadowRoot?.activeElement;
         if (focused instanceof LMSCalendarEntry && focused.eventId) this._focusToRestore = focused;
+        if (this.headerMode !== 'external') this.headerMode = 'builtin';
         if (!['auto', 'inline', 'day'].includes(this.monthDayBehavior))
             this.monthDayBehavior = 'auto';
         if (!['auto', 'presence', 'previews'].includes(this.monthPresentation))
@@ -1414,6 +1426,12 @@ export default class LMSCalendar extends LitElement {
             firstDayOfWeek: this.firstDayOfWeek,
             range: Object.freeze(this._calculateVisibleRange()),
         });
+        this._rangeTitle = formatRangeTitle(
+            this._inMonthAgenda ? 'day' : this.viewMode,
+            this._renderedState.activeDate,
+            this.locale,
+            this.firstDayOfWeek,
+        );
         this._updateEntryCaches(
             this._renderedState.range,
             changedProperties.has('entries' as never),
@@ -1667,11 +1685,14 @@ export default class LMSCalendar extends LitElement {
                 </p></slot>`
                         : nothing
                 }
-                <header>
+                ${
+                    this.headerMode === 'external'
+                        ? nothing
+                        : html`<header>
                     <lms-calendar-header
                         @switchdate=${this._handleSwitchDate}
                         @switchview=${this._handleSwitchView}
-                        @jumptoday=${this._handleJumpToday}
+                        @jumptoday=${() => this.navigate('today')}
                         .heading=${this.heading}
                         .activeDate=${currentActiveDate}
                         .viewMode=${viewMode}
@@ -1683,7 +1704,8 @@ export default class LMSCalendar extends LitElement {
                         .visibleDates=${weekContext?.weekDates}
                     >
                     </lms-calendar-header>
-                </header>
+                </header>`
+                }
 
                 <slot name="status">${this.error ? html`<p class="calendar-error" role="alert">${this.error}</p>` : this.loading ? html`<progress class="calendar-progress" aria-label=${getMessages(this.locale).calendarView}></progress>` : nothing}</slot>
                 <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">${rangeDescription}</p>
@@ -1783,14 +1805,18 @@ export default class LMSCalendar extends LitElement {
     }
 
     private _handleSwitchDate(e: CustomEvent) {
+        this.navigate(e.detail.direction);
+    }
+
+    /** Page like the built-in toolbar without dispatching a synthetic user action. */
+    public navigate(direction: 'previous' | 'next' | 'today'): void {
+        if (direction === 'today') return this._viewState.jumpToToday();
+        if (direction !== 'previous' && direction !== 'next') return;
         if (this._inMonthAgenda) {
-            this.activeDate = addDisplayDays(
-                this.activeDate,
-                e.detail.direction === 'next' ? 1 : -1,
-            );
+            this.activeDate = addDisplayDays(this.activeDate, direction === 'next' ? 1 : -1);
             return;
         }
-        if (e.detail.direction === 'next') {
+        if (direction === 'next') {
             if (this.viewMode === 'week') {
                 const { isCondensed, weekDates } = this._weekContext();
                 // Continue at the start of the next week, not at the old window's offset.
@@ -1800,7 +1826,7 @@ export default class LMSCalendar extends LitElement {
                 }
             }
             this._viewState.navigateNext(this.firstDayOfWeek);
-        } else if (e.detail.direction === 'previous') {
+        } else {
             this._viewState.navigatePrevious(this.firstDayOfWeek);
         }
     }
@@ -1829,10 +1855,6 @@ export default class LMSCalendar extends LitElement {
     private async _handleDateNavigate(e: CustomEvent<{ date: CalendarDate }>) {
         this.activeDate = e.detail.date;
         await this._focusView();
-    }
-
-    private _handleJumpToday(_e: CustomEvent) {
-        this._viewState.jumpToToday();
     }
 
     private _handlePeekNavigate(e: CustomEvent) {

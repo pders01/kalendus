@@ -11,6 +11,23 @@ import { getMessages } from '../lib/messages.js';
 import type { ViewMode } from '../lib/ViewStateController.js';
 import { getWeekDates, type FirstDayOfWeek } from '../lib/weekStartHelper.js';
 
+/** The Week title describes its full week, not the condensed fetch window. */
+export function formatRangeTitle(
+    view: ViewMode,
+    date: CalendarDate,
+    locale: string,
+    firstDay: FirstDayOfWeek,
+    dates?: CalendarDate[],
+) {
+    if (view === 'week') {
+        const week = dates?.length ? dates : getWeekDates(date, firstDay);
+        return formatLocalizedDateInterval(week[0], week[week.length - 1], locale);
+    }
+    if (view === 'day') return formatLocalizedDate(date.day, date.month, date.year, locale);
+    if (view === 'month') return formatLocalizedMonthYear(date.month, date.year, locale);
+    return formatLocalizedYear(date.year, locale);
+}
+
 function todayDate(): CalendarDate {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
@@ -237,26 +254,23 @@ export default class Header extends LitElement {
     override render(): TemplateResult<1> {
         const date = this.activeDate ?? todayDate();
         const msg = getMessages(this.locale);
-        const dates = this.visibleDates?.length
-            ? this.visibleDates
-            : getWeekDates(date, this.firstDayOfWeek);
-        const first = dates[0];
-        const last = dates[dates.length - 1];
+        const title = (view: ViewMode) =>
+            formatRangeTitle(view, date, this.locale, this.firstDayOfWeek, this.visibleDates);
 
         return html`<div class=${this.heading ? 'controls' : 'controls without-title'}>
             <div class="info">
                 <h2 class="period-title">
                 <span class="view-detail${this.viewMode === 'day' || this.agenda ? ' active' : ''}">
-                    ${formatLocalizedDate(date.day, date.month, date.year, this.locale)}
+                    ${title('day')}
                 </span>
                 <span class="view-detail${this.viewMode === 'week' ? ' active' : ''}">
-                    <span class="week-range">${formatLocalizedDateInterval(first, last, this.locale)}</span>
+                    <span class="week-range">${title('week')}</span>
                 </span>
                 <span class="view-detail${this.viewMode === 'month' && !this.agenda ? ' active' : ''}">
-                    ${formatLocalizedMonthYear(date.month, date.year, this.locale)}
+                    ${title('month')}
                 </span>
                 <span class="view-detail${this.viewMode === 'year' ? ' active' : ''}">
-                    <span class="year">${formatLocalizedYear(date.year, this.locale)}</span>
+                    <span class="year">${title('year')}</span>
                 </span>
                 </h2>
             </div>
