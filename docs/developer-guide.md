@@ -43,7 +43,7 @@ This guide documents the internal mechanisms of Kalendus so contributors can dia
 - **Timed entries**: `layoutTimedEntries()` prepares `LayoutCalculator` boxes cached by ISO date and card/marker presentation. `getDenseTimedGroups()` uses the current lane width to decide which groups need disclosure.
 - **All-day entries**: `layoutAllDaySegments()` assigns rows and visible span edges in Month, Day, and Week. Day and Week cache placements by display window.
 - **Month and Agenda**: `buildMonthPreviews()` preserves sparse preview lanes. `prepareAgendaEntries()` orders and pages the real segments for date and density lists.
-- **SlotManager** owns slot naming, position CSS, and entry accessibility labels. See the [Rendering Pipeline](./rendering-pipeline.md) for the full path.
+- **`entrySlots.ts`** defines slot names. The root uses the helpers in **`SlotManager.ts`** for position CSS, date indexing and entry accessibility labels. See the [Rendering Pipeline](./rendering-pipeline.md) for the full path.
 
 ### Condensed week views
 

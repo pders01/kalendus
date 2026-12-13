@@ -1,12 +1,12 @@
 import type { ExpandedCalendarEntry } from './calendarModel.js';
 import {
     getMinimumDisplayMinutes,
-    LayoutCalculator,
+    layoutColumns,
     type GridConfig,
     type LayoutBox,
 } from './LayoutCalculator.js';
 
-type TimedSegment = Pick<ExpandedCalendarEntry, 'segmentId' | 'time' | 'heading' | 'color'>;
+type TimedSegment = Pick<ExpandedCalendarEntry, 'segmentId' | 'time'>;
 
 /** Lay out one day's timed segments, returning boxes in input order. */
 export function layoutTimedEntries(
@@ -23,13 +23,11 @@ export function layoutTimedEntries(
         const labelStart = useMarkers ? Math.min(startMinute, latestLabelStart) : startMinute;
         return {
             id: entry.segmentId,
-            heading: entry.heading || '',
             startTime: { hour: Math.floor(labelStart / 60), minute: labelStart % 60 },
             endTime: end,
-            color: entry.color || '#1976d2',
         };
     });
-    return new LayoutCalculator({ ...geometry, layoutMode: 'columns' }).calculateLayout(events);
+    return layoutColumns(events, geometry);
 }
 
 /** Groups that need disclosure, with segment indices in render order. */

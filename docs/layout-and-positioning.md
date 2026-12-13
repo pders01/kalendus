@@ -144,11 +144,11 @@ Explicit timed entries instead describe one continuous interval with an exclusiv
 
 ## Entry Overlap Handling
 
-Day and Week use `LayoutCalculator` to assign reusable side-by-side lanes. Collision checks include the card’s readable minimum height, so even appointments that do not overlap in time can need separate lanes when the timeline fits all 24 hours. A count means those cards cannot all fit at the current scale and column width; it does not mean all listed events happen at once.
+Day and Week use `layoutColumns()` to assign reusable side-by-side lanes. Collision checks include the card’s readable minimum height, so even appointments that do not overlap in time can need separate lanes when the timeline fits all 24 hours. A count means those cards cannot all fit at the current scale and column width; it does not mean all listed events happen at once.
 
 If the lanes are too narrow, a count opens exactly the advertised timed occurrences, not unrelated events from that date. Unlike a Week all-day total, the timed count opens a bounded panel while leaving the time grid mounted. This does not change the active date or visible range. Closing the panel or pressing Escape returns focus to the count if it is still sufficiently visible; otherwise focus falls back to the timeline rather than pulling the count into view.
 
-The internal `LayoutCalculator` defaults to legacy cascade when called without a layout mode; the calendar opts into columns. No synthetic exportable density events are introduced. Visible minimum-height previews may be taller than an event's true duration; their localized start/end range remains authoritative.
+The internal `LayoutCalculator` defaults to legacy cascade when called without a layout mode; the calendar imports the column path directly. No synthetic exportable density events are introduced. Visible minimum-height previews may be taller than an event's true duration; their localized start/end range remains authoritative.
 
 ---
 

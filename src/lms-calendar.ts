@@ -38,7 +38,7 @@ import {
     type ExpandedCalendarEntry as ModelExpandedEntry,
 } from './lib/calendarModel.js';
 import { normalizeColor, parseColorWithDefault } from './lib/colorParser.js';
-import { allDaySlotName, dateSlotKey } from './lib/entrySlots.js';
+import { allDaySlotName, dateSlotKey, timedSlotName } from './lib/entrySlots.js';
 import type { LayoutResult } from './lib/LayoutCalculator.js';
 import {
     formatLocalizedDate,
@@ -56,9 +56,9 @@ import {
 import { buildMonthPreviews, type MonthPreviewRows } from './lib/monthPreviews.js';
 import { buildMonthSpans, formatMonthSpanRange, type MonthSpan } from './lib/monthSpans.js';
 import {
-    slotManager,
-    type LayoutDimensions,
-    type PositionConfig,
+    getIndexInDates,
+    slotAccessibility,
+    timedPositionCSS,
     type FirstDayOfWeek,
 } from './lib/SlotManager.js';
 import { gainsTimedDetail, getDenseTimedGroups, layoutTimedEntries } from './lib/timedLayout.js';
@@ -2422,7 +2422,6 @@ export default class LMSCalendar extends LitElement {
         const currentActiveDate = this.activeDate;
         const viewMode = weekCtx ? 'week' : 'day';
         const dates = weekCtx?.visibleDates ?? [currentActiveDate];
-        const condensedDates = weekCtx?.isCondensed ? dates : undefined;
         const allDayEntries: ExpandedCalendarEntry[] = [];
         const allElements: EntryRender[] = [];
         // Keep the cached date buckets and their reading order, rather than
@@ -2434,12 +2433,13 @@ export default class LMSCalendar extends LitElement {
                 (entry.isAllDay ? allDayEntries : timed).push(entry);
             if (timed.length) {
                 allElements.push(
-                    ...this._renderDayEntriesWithSlotManager(
+                    // This bucket already belongs to one validated visible date.
+                    // Cards and group buttons share its slot, including in condensed Week.
+                    ...this._renderTimedDay(
                         timed,
-                        viewMode,
-                        currentActiveDate,
+                        weekCtx ? timedSlotName(date) : 'timed',
                         offset,
-                        condensedDates,
+                        dates.length,
                     ),
                 );
                 offset += timed.length;
@@ -2466,7 +2466,7 @@ export default class LMSCalendar extends LitElement {
             allDayLayout = layoutAllDaySegments(
                 allDayEntries.map((entry) => ({
                     entry,
-                    column: slotManager.getIndexInDates(entry.date.start, dates),
+                    column: getIndexInDates(entry.date.start, dates),
                 })),
             );
             this._allDayLayoutCache.set(allDayKey, allDayLayout);
@@ -2527,12 +2527,11 @@ export default class LMSCalendar extends LitElement {
         };
     }
 
-    private _renderDayEntriesWithSlotManager(
+    private _renderTimedDay(
         dayEntries: ExpandedCalendarEntry[],
-        viewMode: 'day' | 'week',
-        currentActiveDate: CalendarDate,
+        slot: string,
         offset: number,
-        condensedDates?: CalendarDate[],
+        columns: number,
     ) {
         // Cache key from the day being rendered (all entries share the same date)
         const cacheKey = `${civilDateKey(dayEntries[0].date.start)}:${this.timedEntryPresentation}`;
@@ -2549,9 +2548,7 @@ export default class LMSCalendar extends LitElement {
             this._layoutCache.set(cacheKey, layout);
         }
 
-        const columnWidth =
-            this._timeGridColumnWidth ||
-            this._calendarWidth / (viewMode === 'week' ? condensedDates?.length || 7 : 1);
+        const columnWidth = this._timeGridColumnWidth || this._calendarWidth / columns;
         const denseGroups = getDenseTimedGroups(
             layout.boxes,
             columnWidth,
@@ -2565,49 +2562,16 @@ export default class LMSCalendar extends LitElement {
             const group = denseGroups.get(layoutBox.group);
             if (group)
                 return index === group[0]
-                    ? [
-                          this._renderDensityGroup(
-                              dayEntries,
-                              group,
-                              layout,
-                              viewMode,
-                              currentActiveDate,
-                              condensedDates,
-                          ),
-                      ]
+                    ? [this._renderDensityGroup(dayEntries, group, layout, slot)]
                     : [];
             const globalIndex = offset + index;
 
-            // Use SlotManager to determine positioning and accessibility
-            const positionConfig: PositionConfig = {
-                viewMode,
+            const accessibility = slotAccessibility({
                 date: entry.date.start,
                 time: entry.time,
-                activeDate: currentActiveDate,
-                isAllDay: false,
-                firstDayOfWeek: this.firstDayOfWeek,
-                weekDates: condensedDates,
                 locale: this.locale,
-            };
-
-            const position = slotManager.calculatePosition(positionConfig);
-            const accessibility = slotManager.calculateAccessibility(positionConfig);
-            const layoutDimensions: LayoutDimensions = {
-                width: layoutBox.width,
-                x: layoutBox.x,
-                zIndex: layoutBox.zIndex,
-                // Whole-card translucency lets unrelated titles bleed through
-                // overlapping events and also reduces text contrast.
-                opacity: 1,
-                height: layoutBox.height,
-                durationMinutes: layoutBox.durationMinutes,
-            };
-
-            const positionCSS = slotManager.generatePositionCSS(
-                position,
-                layoutDimensions,
-                entry.time,
-            );
+            });
+            const positionCSS = timedPositionCSS(layoutBox, entry.time!);
 
             const smartLayout = this._getSmartLayout(layoutBox.height, layoutBox.width);
             const labelOffset = useMarkers
@@ -2617,13 +2581,12 @@ export default class LMSCalendar extends LitElement {
             return [
                 this._composeEntry({
                     index: globalIndex,
-                    slot: position.slotName,
+                    slot,
                     inlineStyle: `--entry-color: ${this._safeEntryColor(entry.color)}; --entry-layout: ${smartLayout}; --entry-label-offset: calc(${labelOffset} * var(--minute-height)); ${positionCSS}`,
                     displayMode: useMarkers ? 'time-mark' : 'default',
                     entry: {
                         ...entry,
-                        // Add accessibility data to entry
-                        accessibility: accessibility,
+                        accessibility,
                     },
                     density: 'standard',
                     floatText: false,
@@ -2636,9 +2599,7 @@ export default class LMSCalendar extends LitElement {
         entries: ExpandedCalendarEntry[],
         indices: number[],
         layout: LayoutResult,
-        viewMode: 'day' | 'week',
-        activeDate: CalendarDate,
-        weekDates?: CalendarDate[],
+        slot: string,
     ): EntryRender {
         let first = 1440,
             last = 0,
@@ -2656,18 +2617,7 @@ export default class LMSCalendar extends LitElement {
             start: { hour: Math.floor(first / 60), minute: first % 60 },
             end: { hour: Math.floor(last / 60), minute: last % 60 },
         };
-        const position = slotManager.calculatePosition({
-            viewMode,
-            date,
-            time,
-            activeDate,
-            isAllDay: false,
-            firstDayOfWeek: this.firstDayOfWeek,
-            weekDates,
-            locale: this.locale,
-        });
-        const style = slotManager.generatePositionCSS(
-            position,
+        const style = timedPositionCSS(
             {
                 x: 0,
                 width: 100,
@@ -2694,7 +2644,7 @@ export default class LMSCalendar extends LitElement {
             indices.every((index) => open.segmentIds.has(entries[index].segmentId));
         return {
             key: `density-${key}`,
-            template: html`<div class="time-group-range" slot=${position.slotName} style=${style}>
+            template: html`<div class="time-group-range" slot=${slot} style=${style}>
             <button type="button" class="time-group" data-density-key=${key} aria-label=${label}
                 aria-expanded=${expanded} aria-controls=${expanded ? 'timed-panel' : nothing}
                 @click=${(event: Event) => {

@@ -121,156 +121,179 @@ export class LayoutCalculator {
             eventMinHeight: config.eventMinHeight ?? MIN_EVENT_DURATION_MINUTES,
             layoutMode: config.layoutMode ?? 'cascade',
         };
-        if (
-            !Number.isFinite(this.config.minuteHeight) ||
-            this.config.minuteHeight <= 0 ||
-            !Number.isFinite(this.config.eventMinHeight) ||
-            this.config.eventMinHeight < 0
-        ) {
-            throw new RangeError('Invalid layout scale or minimum height');
-        }
+        validateScale(this.config);
         if (this.config.layoutMode !== 'cascade' && this.config.layoutMode !== 'columns') {
             throw new RangeError('Invalid layout mode');
         }
     }
 
     calculateLayout(events: CalendarEvent[]): LayoutResult {
-        const minimum = getMinimumDisplayMinutes(this.config);
-        const intervals: Interval[] = events.map((event, index) => {
-            if (
-                !isValidCalendarTime(event.startTime) ||
-                !isValidCalendarTime(event.endTime, true)
-            ) {
-                throw new RangeError('Invalid layout time');
-            }
-            const start = event.startTime.hour * 60 + event.startTime.minute;
-            const semanticEnd = event.endTime.hour * 60 + event.endTime.minute;
-            if (semanticEnd < start) throw new RangeError('Reversed layout interval');
-            const duration = semanticEnd - start;
-            // A zero configured minimum still needs a nonempty point collision interval.
-            const end =
-                start +
-                getDisplayDurationMinutes(
-                    start,
-                    semanticEnd,
-                    Math.max(minimum, Number.EPSILON * 1440),
-                );
-            return { index, id: event.id, start, end, duration };
-        });
-        intervals.sort(compareIntervals);
+        return layout(
+            events,
+            this.config,
+            this.config.layoutMode === 'columns' ? placeColumns : placeCascade,
+        );
+    }
+}
 
-        // Sweep connected overlap components using the maximum end seen so far.
-        const groups: Interval[][] = [];
-        let groupEnd = -Infinity;
-        for (const interval of intervals) {
-            if (!groups.length || interval.start >= groupEnd) {
-                groups.push([]);
-                groupEnd = interval.end;
-            } else {
-                groupEnd = Math.max(groupEnd, interval.end);
-            }
-            groups[groups.length - 1].push(interval);
+function validateScale(config: GridConfig) {
+    if (
+        !Number.isFinite(config.minuteHeight) ||
+        config.minuteHeight <= 0 ||
+        !Number.isFinite(config.eventMinHeight) ||
+        config.eventMinHeight < 0
+    ) {
+        throw new RangeError('Invalid layout scale or minimum height');
+    }
+}
+
+type LayoutEvent = Pick<CalendarEvent, 'id' | 'startTime' | 'endTime'>;
+
+/** The calendar uses this entry point so the legacy cascade stays out of the eager bundle. */
+export function layoutColumns(
+    events: readonly LayoutEvent[],
+    config: Pick<GridConfig, 'minuteHeight' | 'eventMinHeight'>,
+): LayoutResult {
+    validateScale(config);
+    return layout(events, config, placeColumns);
+}
+
+function layout(
+    events: readonly LayoutEvent[],
+    config: GridConfig,
+    place: typeof placeColumns,
+): LayoutResult {
+    const minimum = getMinimumDisplayMinutes(config);
+    const intervals: Interval[] = events.map((event, index) => {
+        if (!isValidCalendarTime(event.startTime) || !isValidCalendarTime(event.endTime, true)) {
+            throw new RangeError('Invalid layout time');
         }
+        const start = event.startTime.hour * 60 + event.startTime.minute;
+        const semanticEnd = event.endTime.hour * 60 + event.endTime.minute;
+        if (semanticEnd < start) throw new RangeError('Reversed layout interval');
+        const duration = semanticEnd - start;
+        // A zero configured minimum still needs a nonempty point collision interval.
+        const end =
+            start +
+            getDisplayDurationMinutes(start, semanticEnd, Math.max(minimum, Number.EPSILON * 1440));
+        return { index, id: event.id, start, end, duration };
+    });
+    intervals.sort(compareIntervals);
 
-        const boxes: LayoutBox[] = new Array(events.length);
-        groups.forEach((group, groupId) => {
-            if (this.config.layoutMode === 'columns') {
-                this._layoutColumns(group, groupId, boxes, minimum);
-                return;
-            }
-            // Keep the established full-width longest-event background policy.
-            const background = group.reduce((best, item) =>
-                item.duration > best.duration ? item : best,
-            );
-            const active = new MinHeap<{ end: number; depth: number }>(
-                (a, b) => a.end - b.end || a.depth - b.depth,
-            );
-            const available = new MinHeap<number>((a, b) => a - b);
-            const depths = new Map<number, number>();
-            let nextDepth = 1;
-            let maxDepth = 0;
-            for (const interval of group) {
-                if (interval === background) {
-                    depths.set(interval.index, 0);
-                    continue;
-                }
-                while (active.peek() && active.peek()!.end <= interval.start) {
-                    available.push(active.pop()!.depth);
-                }
-                const depth = available.pop() ?? nextDepth++;
-                depths.set(interval.index, depth);
-                maxDepth = Math.max(maxDepth, depth);
-                active.push({ end: interval.end, depth });
-            }
-            for (const [paintOrder, interval] of group.entries()) {
-                const depth = depths.get(interval.index)!;
-                const x = depth === 0 ? 0 : (depth / maxDepth) * 35;
-                const durationMinutes = getDisplayDurationMinutes(
-                    interval.start,
-                    interval.start + interval.duration,
-                    minimum,
-                );
-                boxes[interval.index] = {
-                    id: interval.id,
-                    x,
-                    y: interval.start * this.config.minuteHeight,
-                    width: 100 - x,
-                    height: durationMinutes * this.config.minuteHeight,
-                    durationMinutes,
-                    depth,
-                    group: groupId,
-                    opacity: depth === 0 ? 0.95 : Math.max(0.85, 0.95 - depth * 0.05),
-                    // A reused horizontal lane must not put a later heading below
-                    // an earlier, still-running foreground card.
-                    zIndex: depth === 0 ? 100 : 101 + paintOrder,
-                };
-            }
-        });
-        return { boxes };
+    // Sweep connected overlap components using the maximum end seen so far.
+    const groups: Interval[][] = [];
+    let groupEnd = -Infinity;
+    for (const interval of intervals) {
+        if (!groups.length || interval.start >= groupEnd) {
+            groups.push([]);
+            groupEnd = interval.end;
+        } else {
+            groupEnd = Math.max(groupEnd, interval.end);
+        }
+        groups[groups.length - 1].push(interval);
     }
 
-    /** Two heaps bound work to O(n log n); no pairwise collision graph or background exception. */
-    private _layoutColumns(
-        group: Interval[],
-        groupId: number,
-        boxes: LayoutBox[],
-        minimum: number,
-    ): void {
-        const active = new MinHeap<{ end: number; column: number }>(
-            (a, b) => a.end - b.end || a.column - b.column,
+    const boxes: LayoutBox[] = new Array(events.length);
+    groups.forEach((group, groupId) => place(group, groupId, boxes, minimum, config.minuteHeight));
+    return { boxes };
+}
+
+function placeCascade(
+    group: Interval[],
+    groupId: number,
+    boxes: LayoutBox[],
+    minimum: number,
+    minuteHeight: number,
+) {
+    // Keep the established full-width longest-event background policy.
+    const background = group.reduce((best, item) => (item.duration > best.duration ? item : best));
+    const active = new MinHeap<{ end: number; depth: number }>(
+        (a, b) => a.end - b.end || a.depth - b.depth,
+    );
+    const available = new MinHeap<number>((a, b) => a - b);
+    const depths = new Map<number, number>();
+    let nextDepth = 1;
+    let maxDepth = 0;
+    for (const interval of group) {
+        if (interval === background) {
+            depths.set(interval.index, 0);
+            continue;
+        }
+        while (active.peek() && active.peek()!.end <= interval.start) {
+            available.push(active.pop()!.depth);
+        }
+        const depth = available.pop() ?? nextDepth++;
+        depths.set(interval.index, depth);
+        maxDepth = Math.max(maxDepth, depth);
+        active.push({ end: interval.end, depth });
+    }
+    for (const [paintOrder, interval] of group.entries()) {
+        const depth = depths.get(interval.index)!;
+        const x = depth === 0 ? 0 : (depth / maxDepth) * 35;
+        const durationMinutes = getDisplayDurationMinutes(
+            interval.start,
+            interval.start + interval.duration,
+            minimum,
         );
-        const available = new MinHeap<number>((a, b) => a - b);
-        const columns = new Map<number, number>();
-        let columnCount = 0;
-        for (const interval of group) {
-            while (active.peek() && active.peek()!.end <= interval.start) {
-                available.push(active.pop()!.column);
-            }
-            const column = available.pop() ?? columnCount++;
-            columns.set(interval.index, column);
-            active.push({ end: interval.end, column });
+        boxes[interval.index] = {
+            id: interval.id,
+            x,
+            y: interval.start * minuteHeight,
+            width: 100 - x,
+            height: durationMinutes * minuteHeight,
+            durationMinutes,
+            depth,
+            group: groupId,
+            opacity: depth === 0 ? 0.95 : Math.max(0.85, 0.95 - depth * 0.05),
+            // A reused horizontal lane must not put a later heading below
+            // an earlier, still-running foreground card.
+            zIndex: depth === 0 ? 100 : 101 + paintOrder,
+        };
+    }
+}
+
+/** Two heaps bound work to O(n log n); no pairwise collision graph or background exception. */
+function placeColumns(
+    group: Interval[],
+    groupId: number,
+    boxes: LayoutBox[],
+    minimum: number,
+    minuteHeight: number,
+): void {
+    const active = new MinHeap<{ end: number; column: number }>(
+        (a, b) => a.end - b.end || a.column - b.column,
+    );
+    const available = new MinHeap<number>((a, b) => a - b);
+    const columns = new Map<number, number>();
+    let columnCount = 0;
+    for (const interval of group) {
+        while (active.peek() && active.peek()!.end <= interval.start) {
+            available.push(active.pop()!.column);
         }
-        for (const [paintOrder, interval] of group.entries()) {
-            const columnIndex = columns.get(interval.index)!;
-            const durationMinutes = getDisplayDurationMinutes(
-                interval.start,
-                interval.start + interval.duration,
-                minimum,
-            );
-            boxes[interval.index] = {
-                id: interval.id,
-                x: (columnIndex / columnCount) * 100,
-                y: interval.start * this.config.minuteHeight,
-                width: 100 / columnCount,
-                height: durationMinutes * this.config.minuteHeight,
-                durationMinutes,
-                depth: columnIndex,
-                columnIndex,
-                columnCount,
-                group: groupId,
-                opacity: 1,
-                zIndex: 100 + paintOrder,
-            };
-        }
+        const column = available.pop() ?? columnCount++;
+        columns.set(interval.index, column);
+        active.push({ end: interval.end, column });
+    }
+    for (const [paintOrder, interval] of group.entries()) {
+        const columnIndex = columns.get(interval.index)!;
+        const durationMinutes = getDisplayDurationMinutes(
+            interval.start,
+            interval.start + interval.duration,
+            minimum,
+        );
+        boxes[interval.index] = {
+            id: interval.id,
+            x: (columnIndex / columnCount) * 100,
+            y: interval.start * minuteHeight,
+            width: 100 / columnCount,
+            height: durationMinutes * minuteHeight,
+            durationMinutes,
+            depth: columnIndex,
+            columnIndex,
+            columnCount,
+            group: groupId,
+            opacity: 1,
+            zIndex: 100 + paintOrder,
+        };
     }
 }

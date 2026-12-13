@@ -55,6 +55,55 @@ export interface SlotPosition {
     isMultiDay?: boolean; // Whether this spans multiple days
 }
 
+/** Absolute positioning for validated, visible timed segments and density controls. */
+export function timedPositionCSS(layout: LayoutDimensions, time: CalendarTimeInterval): string {
+    const startMinute = time.start.hour * 60 + time.start.minute;
+    const endMinute = time.end.hour * 60 + time.end.minute;
+    const duration = layout.durationMinutes ?? getDisplayDurationMinutes(startMinute, endMinute);
+    if (!Number.isFinite(duration) || duration < endMinute - startMinute || duration < 0) {
+        throw new RangeError('Invalid display duration');
+    }
+    return [
+        'position: absolute',
+        `top: calc(${startMinute} * var(--minute-height))`,
+        `height: calc(${duration} * var(--minute-height))`,
+        `width: ${layout.width}%`,
+        `inset-inline-start: ${layout.x}%`,
+        `z-index: ${layout.zIndex}`,
+        `opacity: ${layout.opacity}`,
+        'margin-inline-start: 0',
+        'grid-column: unset',
+        'grid-row: unset',
+    ].join('; ');
+}
+
+export function getIndexInDates(date: CalendarDate, dates: readonly CalendarDate[]) {
+    return dates.findIndex(
+        (d) => d.year === date.year && d.month === date.month && d.day === date.day,
+    );
+}
+
+export function slotAccessibility(
+    config: Pick<PositionConfig, 'date' | 'time' | 'isAllDay' | 'locale'>,
+): AccessibilityInfo {
+    const { date, time, isAllDay, locale = 'en' } = config;
+    const msg = getMessages(locale);
+
+    const dateStr = formatLocalizedDate(date.day, date.month, date.year, locale);
+
+    const timeStr =
+        isAllDay || !time
+            ? msg.allDay
+            : `${formatLocalizedTime(time.start.hour, time.start.minute, locale)} ${msg.to} ${formatLocalizedTime(time.end.hour, time.end.minute, locale)}`;
+
+    // Use chronological DOM order rather than jumping ahead of page controls.
+    return {
+        tabIndex: 0,
+        role: 'button',
+        ariaLabel: `${msg.calendarEvent}: ${dateStr}, ${timeStr}. ${msg.pressToOpen}`,
+    };
+}
+
 export class SlotManager {
     /** Cached week-date→index map, keyed by (activeDate + firstDayOfWeek). */
     private _weekIndexCache: {
@@ -97,26 +146,7 @@ export class SlotManager {
         time?: CalendarTimeInterval,
     ): string {
         if (position.useAbsolutePosition && time) {
-            // Absolute positioning — replaces 1440-row grid
-            const startMinute = time.start.hour * 60 + time.start.minute;
-            const endMinute = time.end.hour * 60 + time.end.minute;
-            const duration =
-                layout.durationMinutes ?? getDisplayDurationMinutes(startMinute, endMinute);
-            if (!Number.isFinite(duration) || duration < endMinute - startMinute || duration < 0) {
-                throw new RangeError('Invalid display duration');
-            }
-            return [
-                'position: absolute',
-                `top: calc(${startMinute} * var(--minute-height))`,
-                `height: calc(${duration} * var(--minute-height))`,
-                `width: ${layout.width}%`,
-                `inset-inline-start: ${layout.x}%`,
-                `z-index: ${layout.zIndex}`,
-                `opacity: ${layout.opacity}`,
-                'margin-inline-start: 0',
-                'grid-column: unset',
-                'grid-row: unset',
-            ].join('; ');
+            return timedPositionCSS(layout, time);
         }
 
         // Slot-based positioning with CSS variables
@@ -220,10 +250,7 @@ export class SlotManager {
      * Look up a date's index within a provided date array (for condensed views).
      */
     public getIndexInDates(date: CalendarDate, dates: CalendarDate[]): number {
-        const idx = dates.findIndex(
-            (d) => d.year === date.year && d.month === date.month && d.day === date.day,
-        );
-        return idx;
+        return getIndexInDates(date, dates);
     }
 
     /**
@@ -239,30 +266,7 @@ export class SlotManager {
      * Calculate accessibility information including logical tab order
      */
     public calculateAccessibility(config: PositionConfig): AccessibilityInfo {
-        // Chronological DOM order owns focus order. Positive values jump ahead of
-        // unrelated page controls and are never appropriate for event positioning.
-        return {
-            tabIndex: 0,
-            role: 'button',
-            ariaLabel: this._generateAriaLabel(config),
-        };
-    }
-
-    /**
-     * Generate comprehensive ARIA label for screen readers
-     */
-    private _generateAriaLabel(config: PositionConfig): string {
-        const { date, time, isAllDay, locale = 'en' } = config;
-        const msg = getMessages(locale);
-
-        const dateStr = formatLocalizedDate(date.day, date.month, date.year, locale);
-
-        const timeStr =
-            isAllDay || !time
-                ? msg.allDay
-                : `${formatLocalizedTime(time.start.hour, time.start.minute, locale)} ${msg.to} ${formatLocalizedTime(time.end.hour, time.end.minute, locale)}`;
-
-        return `${msg.calendarEvent}: ${dateStr}, ${timeStr}. ${msg.pressToOpen}`;
+        return slotAccessibility(config);
     }
 
     private _validateConfig(config: PositionConfig): void {

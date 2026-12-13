@@ -1,6 +1,10 @@
 import { expect } from 'chai';
 
-import { LayoutCalculator, type LayoutBox } from '../../../src/lib/LayoutCalculator.js';
+import {
+    LayoutCalculator,
+    layoutColumns,
+    type LayoutBox,
+} from '../../../src/lib/LayoutCalculator.js';
 
 const time = (minutes: number) => ({ hour: Math.floor(minutes / 60), minute: minutes % 60 });
 const event = (id: string, start: number, end: number) => ({
@@ -47,6 +51,15 @@ describe('Opt-in equal-width time-grid columns', () => {
             expect(box).not.to.have.property('columnIndex');
             expect(box).not.to.have.property('columnCount');
         }
+    });
+
+    it('keeps the lean calendar path identical to explicit columns, including validation', () => {
+        const geometry = { minuteHeight: 0.75, eventMinHeight: 41 };
+        const calculator = new LayoutCalculator({ ...geometry, layoutMode: 'columns' });
+        const input = [...events, event('point', 1439, 1439), event('late', 1430, 1440)];
+        expect(layoutColumns(input, geometry)).to.deep.equal(calculator.calculateLayout(input));
+        expect(() => layoutColumns(input, { ...geometry, minuteHeight: 0 })).to.throw(RangeError);
+        expect(() => layoutColumns([event('invalid', 700, 600)], geometry)).to.throw(RangeError);
     });
 
     it('does not create false overlap at font-relative hour boundaries', () => {

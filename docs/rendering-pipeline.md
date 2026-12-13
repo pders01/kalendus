@@ -17,7 +17,7 @@ The rendering pipeline has five stages:
 1. **Normalization and bounded expansion** — Validate civil endpoints/identity, then split only the visible intersection into per-day segments.
 2. **Layout Calculation** — Overlapping timed entries are grouped and assigned depth, width, and offset.
 3. **All-Day Row Allocation** — Explicit all-day and legacy-promoted records are packed into rows. Explicit timed multi-day records stay timed.
-4. **Position CSS Generation** — `SlotManager` converts layout data into absolute-positioning styles.
+4. **Position CSS Generation** — `timedPositionCSS()` converts layout data into absolute-positioning styles.
 5. **DOM Rendering** — The root assigns entries to named slots in Day and Week. Each timed column supplies a `position: relative` container.
 
 When `entries` changes, the root normalizes and sorts a separate array in `willUpdate()`. The same update prepares range-dependent caches; render helpers consume them and mount the component tree. `calendar-state-change` reports the initial and changed snapshots after the root render. It does not wait for descendants or geometry observers to finish.
@@ -66,15 +66,15 @@ The map key for each expanded entry is the ISO date of its start day (`YYYY-MM-D
 
 ## 3. Overlap Layout (LayoutCalculator)
 
-`LayoutCalculator.calculateLayout()` converts validated timed entries into positioned boxes. It accepts the effective `minuteHeight` and `eventMinHeight`, so collision intervals include the rendered minimum height rather than only semantic duration. Point/short events therefore participate in collision handling without changing their canonical endpoints.
+`layoutColumns()` in `LayoutCalculator.ts` converts validated timed entries into positioned boxes. It accepts the effective `minuteHeight` and `eventMinHeight`, so collision intervals include the rendered minimum height rather than only semantic duration. Point/short events therefore participate in collision handling without changing their canonical endpoints.
 
 Entries are sorted deterministically by start, descending duration, identity and input index. A sweep groups connected overlap components; heaps reuse lanes as intervals end. Equal endpoints do not collide unless minimum display geometry extends them.
 
-`layoutTimedEntries()` prepares one day of segments for `layoutMode: 'columns'`. Equal reusable lanes expose `columnIndex` and the connected group's peak `columnCount`. In marker mode, the helper can move the label collision envelope earlier near midnight without changing the segment times or canonical endpoints. `getDenseTimedGroups()` selects connected groups with multiple lanes whose measured per-lane width is strictly below the readability threshold.
+`layoutTimedEntries()` supplies one day of segment IDs and time intervals to `layoutColumns()`. Equal reusable lanes expose `columnIndex` and the connected group's peak `columnCount`. In marker mode, the helper can move the label collision envelope earlier near midnight without changing the segment times or canonical endpoints. `getDenseTimedGroups()` selects connected groups with multiple lanes whose measured per-lane width is strictly below the readability threshold.
 
 A timed group opens a bounded panel for exactly those occurrences, leaving the timeline mounted. Dismissal returns focus to the count if still sufficiently visible, otherwise to the timeline. Week all-day totals instead replace the grid with the date's all-day list and restore the timed position when the grid returns. Neither action writes to the view-state controller. Those lists and the Month agenda share an event-row template; plain rows invoke the inspector, while accordion rows disclose details inline.
 
-The internal calculator also supports a cascade layout for direct callers. The root explicitly requests columns, not cascade, and keeps cards opaque to prevent text from showing through. A single event occupies the full lane.
+The internal `LayoutCalculator` class still supports both modes for direct callers. The root imports only the column path, so bundlers can omit the legacy cascade. Columns keep cards opaque to prevent text from showing through. A single event occupies the full lane.
 
 ### Caching
 
@@ -109,7 +109,7 @@ Month filters the sparse lanes by each date's measured capacity. Week first deci
 
 ## 5. Absolute Positioning (SlotManager)
 
-`SlotManager` is the bridge between layout data and CSS. Its `generatePositionCSS()` method supplies the positioning part of each timed entry's inline style. The root supplies the color, stacking direction, and marker label offset.
+`timedPositionCSS()` in `SlotManager.ts` supplies the positioning part of each timed entry's inline style. The root supplies the color, stacking direction, and marker label offset. It picks one slot per visible date bucket for both cards and group buttons, rather than looking up and validating the same column for every entry. The general-purpose `SlotManager` class delegates to the same positioning and accessibility helpers.
 
 ### Timed entries (absolute positioning)
 
@@ -123,7 +123,7 @@ z-index: ${layoutBox.zIndex};
 opacity: 1;
 ```
 
-The `top` and `height` formulas use the `--minute-height` token set by the shared sizing controller. `durationMinutes` comes from layout's effective minimum display geometry, not a separate CSS-only duration clamp. Offscreen week dates are rejected rather than silently placed in the first column.
+The `top` and `height` formulas use the `--minute-height` token set by the shared sizing controller. `durationMinutes` comes from layout's effective minimum display geometry, not a separate CSS-only duration clamp. Week walks only the visible dates, so offscreen entries cannot fall into the first column.
 
 ### All-day entries (slot-based positioning)
 
@@ -334,7 +334,7 @@ Both caches are `Map` instances on the component, so they are garbage-collected 
 | File                                         | Role                                                           |
 | -------------------------------------------- | -------------------------------------------------------------- |
 | `src/lms-calendar.ts`                        | Entry expansion, cache management, render dispatch             |
-| `src/lib/SlotManager.ts`                     | Position CSS generation, slot naming, accessibility            |
+| `src/lib/SlotManager.ts`                     | Position CSS generation, date indexing, accessibility            |
 | `src/lib/LayoutCalculator.ts`                | Overlap detection, box layout (width/offset/z)                 |
 | `src/lib/allDayLayout.ts`                    | Row allocation for all-day events                              |
 | `src/lib/weekDisplayContext.ts`              | Condensed week algorithm                                       |
