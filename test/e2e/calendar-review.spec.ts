@@ -366,13 +366,26 @@ test('fits a complete touch week in Year before resorting to horizontal panning'
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(story('calendar-viewport-matrix--year'));
     const viewport = page.locator('lms-calendar-year .scroll-container');
-    const sunday = viewport.locator('[data-date="2026-1-4"]');
+    const sunday = viewport.locator('[data-date="2026-11-22"]');
     await expect(sunday).toBeInViewport({ ratio: 0.99 });
     expect((await sunday.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     const overflow = () => viewport.evaluate((el) => el.scrollWidth - el.clientWidth);
     await expect.poll(overflow).toBe(0);
-    await page.setViewportSize({ width: 360, height: 800 });
+    // 32px Storybook inset leaves the same 320px embed as a full-width phone.
+    await page.setViewportSize({ width: 352, height: 568 });
+    await expect.poll(overflow).toBe(0);
+    await expect(sunday).toBeInViewport({ ratio: 0.99 });
+    expect((await sunday.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    await sunday.focus();
+    await page.keyboard.press('F2');
+    const week = viewport.locator('.cw-label:focus');
+    await expect(week).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press('Escape');
+    await expect(sunday).toBeFocused();
+    await expect.poll(overflow).toBe(0);
+    await page.setViewportSize({ width: 320, height: 740 });
     await expect.poll(overflow).toBeGreaterThan(0);
+    await viewport.evaluate((el) => (el.scrollLeft = 0));
     await capture(page, info, 'year-start');
     await viewport.evaluate((el) => {
         el.scrollLeft = el.scrollWidth;
@@ -380,6 +393,14 @@ test('fits a complete touch week in Year before resorting to horizontal panning'
     await expect(sunday).toBeInViewport({ ratio: 0.99 });
     expect((await sunday.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     await capture(page, info, 'year-end');
+    await viewport.evaluate((el) => (el.scrollTop = 0));
+    await page.locator('lms-calendar').evaluate(async (el: Calendar) => {
+        el.entries = [...el.entries];
+        await el.updateComplete;
+    });
+    await page.setViewportSize({ width: 352, height: 568 });
+    await expect(viewport.locator('#month-1')).toBeInViewport();
+    await expect(viewport).toHaveJSProperty('scrollTop', 0);
 });
 
 test('starts Condensed Week with three readable days and fits fewer in a narrower canvas', async ({

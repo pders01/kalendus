@@ -52,6 +52,7 @@ export default class Year extends LitElement {
     @state() private _displayYear?: number;
     @state() private _weekFocus?: string;
     private _fitObserver?: ResizeObserver;
+    private _positioned = false;
 
     override connectedCallback() {
         super.connectedCallback();
@@ -73,12 +74,11 @@ export default class Year extends LitElement {
         if (!grid) return;
         const scroll = grid.parentElement!.parentElement!;
         const styles = getComputedStyle(grid);
-        if (styles.getPropertyValue('--year-grid-columns')) return;
         const font = parseFloat(styles.fontSize);
         // The preferred shape must not depend on scrollbars left by the previous shape.
         const width = scroll.offsetWidth;
         const height = scroll.offsetHeight;
-        if (!height) return;
+        if (!height || !width) return;
         const capacity = width / (font * (matchMedia('(pointer: coarse)').matches ? 24 : 14));
         const widest =
             capacity >= 6 ? 6 : capacity >= 4 ? 4 : capacity >= 3 ? 3 : capacity >= 2 ? 2 : 1;
@@ -88,7 +88,8 @@ export default class Year extends LitElement {
         // Try the preferred shape first; use fewer rows if the content needs it.
         const top = scroll.scrollTop;
         const left = scroll.scrollLeft;
-        for (const count of [1, 2, 3, 4, 6]) {
+        const automatic = !styles.getPropertyValue('--year-grid-columns');
+        for (const count of automatic ? [1, 2, 3, 4, 6] : []) {
             if (count < start || count > widest) continue;
             grid.style.setProperty(
                 '--_columns',
@@ -102,6 +103,15 @@ export default class Year extends LitElement {
         }
         scroll.scrollTop = top;
         scroll.scrollLeft = left;
+        // Position a one-column Year once, without moving the page or
+        // undoing the reader's scroll on refresh, focus changes or resize.
+        if (!this._positioned) {
+            this._positioned = true;
+            const months = grid.querySelectorAll<HTMLElement>('.mini-month');
+            if (months[0].offsetTop !== months[1].offsetTop)
+                scroll.scrollTop =
+                    months[this.activeDate.month - 1].offsetTop - months[0].offsetTop;
+        }
     }
 
     override willUpdate(changed: Map<string, unknown>) {
@@ -406,12 +416,23 @@ export default class Year extends LitElement {
                 --_target-min: max(44px, 1.85em);
             }
             /* Spend the side insets before panning eight 44px columns. */
-            @container (356px <= width < 376px) {
+            @container (width < 376px) {
                 .year-grid {
                     padding-inline: 2px;
                 }
                 button:focus-visible {
                     outline-offset: -2px;
+                }
+            }
+            /* At phone widths reserve the seven dates first. F2 sets the
+               week tab stop before focusing it; Escape restores date mode. */
+            @container (width < 356px) {
+                .day-grid:not(:has(.cw-label[tabindex='0'])) {
+                    --_week-inline: 0px;
+                }
+                :is(.weekday-header, .day-row) > :first-child {
+                    overflow: clip;
+                    border: 0;
                 }
             }
             /* A single-column touch overview has no neighboring weeks to align. */

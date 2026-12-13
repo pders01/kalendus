@@ -96,6 +96,8 @@ Day and Week reserve the same inline gutter for the date header, all-day band, a
 
 Year's automatic layout chooses from 1, 2, 3, 4, or 6 columns. Width and text size cap the number of columns that fit, with more room reserved for coarse-pointer targets. The aspect ratio **below the toolbar** sets the preferred shape; Year tries more columns (fewer rows), up to that cap, if the content is too tall. If the readable minimum still does not fit, the Year viewport can scroll vertically or pan all months horizontally without shrinking date targets.
 
+**Unreleased:** a single column opens at the active month. Scrolling to another month and refreshing entries keeps your place. On narrow touch screens, the week-number column gives way to seven date targets. With a date focused, press **F2** to show and focus its week number, then **Enter** to open Week or **Escape** to return to the date.
+
 Leave `--year-grid-columns` unset for automatic fitting. A positive integer pins the count at **all** widths and can introduce overflow. To tune only the narrower automatic branches, use the optional `--year-grid-columns-mobile` (default `1` when a one-column layout is chosen) or `--year-grid-columns-tablet` (default `2` when width caps the layout at two columns). These are not device-width media queries.
 
 Year's date cells open Month by default. Set `year-drill-target="week"` or `year-drill-target="day"` to open those views; the month labels and calendar-week numbers remain separate Month and Week controls. `year-density-mode` shows a dot, a heatmap mark, or an exact count beneath the date number. In heatmap mode the marks represent 1–2, 3–5, 6–9, and 10+ events; zero has no mark. Date buttons announce the count regardless of visual mode.
