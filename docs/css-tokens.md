@@ -109,6 +109,22 @@ See [Height and Scrolling](./layout-and-positioning.md#height-and-scrolling) for
 
 The root computes event colors and several backgrounds itself. Use `CalendarEntry.color` for an event-specific accent, not `--entry-color` as a host-wide override. Timed cards use `--background-color` for the surface; all-day spans derive their surfaces from the event color.
 
+### Timed integration tokens (unreleased)
+
+Source builds after 0.14.0 accept these host overrides. For example, set
+`--entry-timed-tint: 8%` to blend each timed card's own accent over its surface
+without fading text or exposing cards underneath. Check contrast with your palette.
+
+| Token | Default | Scope |
+| --- | --- | --- |
+| `--entry-timed-background` | `var(--background-color)` | Day/Week timed card or marker label base color |
+| `--entry-timed-tint` | No tint | Accent percentage, mixed separately on each timed card or marker label |
+| `--entry-resize-grip-width` | `24px` | Centered grip width cap, also limited to 36% of the card |
+| `--entry-resize-grip-color` | `currentColor` | Grip stroke |
+
+Grips require [opt-in entry interactions](./events.md#entry-change-requests-opt-in).
+Only the painted strokes change, not the area that accepts a resize.
+
 ## Entry Design — Month View
 
 | Token                      | Default                                    | Description                                  |

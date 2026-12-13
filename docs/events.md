@@ -57,6 +57,12 @@ For rendered entries, `entry` is the canonical source object: it retains the ori
 
 ### `entry-activate`
 
+**Unreleased, after 0.14.0:** `detail.anchorRect?: DOMRectReadOnly` is a viewport-relative
+snapshot of the invoking card, list button or accordion row for pointer and keyboard
+activation. It is not a live element. If absent, use an unanchored inspector. Dismiss
+or reposition a transient preview on scroll or resize. Call `preventDefault()`
+synchronously before awaiting any work. The snapshot is not added to exports.
+
 Dispatched by the root when a rendered entry is opened by click, Enter, or Space. It has `cancelable: true`.
 
 - **Ordinary cards and list rows:** emit the cancelable legacy `open-menu` request. If that is not canceled, the root emits `entry-activate` in a microtask. The default inspector opens only if activation is not canceled.

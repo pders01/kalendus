@@ -52,9 +52,11 @@ const styles = `
         content: '';
         position: absolute;
         inset-block: 1px;
-        inset-inline: 32%;
+        inset-inline: 0;
+        margin-inline: auto;
+        inline-size: min(36%, var(--entry-resize-grip-width, 24px));
         border-radius: 2px;
-        border-block: 2px solid currentColor;
+        border-block: 2px solid var(--entry-resize-grip-color, currentColor);
         pointer-events: none;
     }
     lms-calendar-entry[${gripAttribute}=start]::after { border-block-end: 0; }

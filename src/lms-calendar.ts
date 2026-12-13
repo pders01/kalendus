@@ -690,7 +690,9 @@ export default class LMSCalendar extends LitElement {
             --entry-padding-inline-start: calc(4px + 0.35em);
         }
         .time-grid lms-calendar-entry[slot^='timed'] {
-            --entry-background-color: var(--background-color);
+            --entry-background-color: var(--entry-timed-background, var(--background-color));
+            --_tint: color-mix(in srgb, var(--entry-color) var(--entry-timed-tint), transparent);
+            --_timed-fill: linear-gradient(var(--_tint), var(--_tint));
             --entry-border: 1px solid var(--separator-light);
         }
         .calendar-view.agenda-view {
@@ -1899,7 +1901,11 @@ export default class LMSCalendar extends LitElement {
             const canonical = e.detail.entry ?? clickedEntry?.canonicalEntry;
             if (
                 canonical &&
-                !this._allowEntryActivation(canonical, e.detail.eventId ?? clickedEntry?.eventId)
+                !this._allowEntryActivation(
+                    canonical,
+                    e.detail.eventId ?? clickedEntry?.eventId,
+                    e.detail.anchorRect,
+                )
             ) {
                 clickedEntry?.clearSelection();
                 return;
@@ -1916,13 +1922,17 @@ export default class LMSCalendar extends LitElement {
         });
     }
 
-    private _allowEntryActivation(entry: CalendarEntry, eventId?: string) {
+    private _allowEntryActivation(
+        entry: CalendarEntry,
+        eventId?: string,
+        anchorRect?: DOMRectReadOnly,
+    ) {
         return this.dispatchEvent(
             new CustomEvent('entry-activate', {
                 bubbles: true,
                 composed: true,
                 cancelable: true,
-                detail: { entry, eventId },
+                detail: { entry, eventId, anchorRect },
             }),
         );
     }
@@ -2290,7 +2300,15 @@ export default class LMSCalendar extends LitElement {
                 style=${styleMap({ '--list-event-color': color })}
                 @click=${(event: MouseEvent) => {
                     if (!accordion) return this._requestAgendaEntry(event, entry, time);
-                    if (!open && !this._allowEntryActivation(canonical, entry.sourceId)) return;
+                    if (
+                        !open &&
+                        !this._allowEntryActivation(
+                            canonical,
+                            entry.sourceId,
+                            (event.currentTarget as HTMLElement).getBoundingClientRect(),
+                        )
+                    )
+                        return;
                     this._toggleAgendaDisclosure(
                         key,
                         entry.sourceId,

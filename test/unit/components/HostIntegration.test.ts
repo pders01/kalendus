@@ -1,10 +1,20 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 
 import type Calendar from '../../../src/lms-calendar.js';
-import type { ViewMode } from '../../../src/lms-calendar.js';
+import type { CalendarEntryRequest, ViewMode } from '../../../src/lms-calendar.js';
 import '../../../src/lms-calendar.js';
 
 const date = { year: 2026, month: 9, day: 2 };
+const appointment: CalendarEntry = {
+    id: 'planning',
+    kind: 'timed',
+    heading: 'Planning',
+    color: '#0000ff',
+    date: { start: date, end: date },
+    time: { start: { hour: 9, minute: 30 }, end: { hour: 10, minute: 30 } },
+};
+
 async function make(mode: ViewMode, width = 1050) {
     const calendar = await fixture<Calendar>(html`<lms-calendar locale="en" .activeDate=${date}
         view-mode=${mode} style="width:${width}px;height:540px;font-size:16px"></lms-calendar>`);
@@ -135,5 +145,68 @@ describe('Host-owned toolbar', () => {
         el.viewMode = 'day';
         await el.updateComplete;
         expect(el.rangeTitle).to.equal(agenda);
+    });
+});
+
+describe('Positioning and inspection', () => {
+    for (const surface of ['card', 'list', 'accordion'] as const) {
+        it(`anchors cancelable click and keyboard activation to the ${surface} invoker`, async () => {
+            const el = await make(surface === 'card' ? 'day' : 'month', 400);
+            el.entries = [appointment];
+            if (surface === 'accordion') el.monthAgendaPresentation = 'accordion';
+            await el.updateComplete;
+            const root = el.shadowRoot!;
+            if (surface === 'accordion') {
+                root.querySelector('lms-calendar-month')!
+                    .shadowRoot!.querySelector<HTMLButtonElement>(
+                        '.indicator[data-date="2026-9-2"]',
+                    )!
+                    .click();
+                await el.updateComplete;
+            }
+            const trigger = root.querySelector<HTMLElement>(
+                surface === 'card' ? 'lms-calendar-entry' : '.agenda-event',
+            )!;
+            const events: { detail: CalendarEntryRequest; bounds: DOMRect }[] = [];
+            el.addEventListener('entry-activate', (e) => {
+                e.preventDefault();
+                events.push({ detail: e.detail, bounds: trigger.getBoundingClientRect() });
+            });
+            trigger.focus();
+            await nextFrame();
+            trigger.click();
+            await nextFrame();
+            await sendKeys({ press: 'Enter' });
+            await nextFrame();
+            expect(events).to.have.length(2);
+            for (const {
+                detail: { anchorRect, entry },
+                bounds,
+            } of events) {
+                expect(entry).to.equal(appointment);
+                expect(anchorRect!.width).to.be.greaterThan(0);
+                expect(anchorRect!.width).to.be.closeTo(bounds.width, 1);
+                expect(anchorRect!.top).to.be.closeTo(bounds.top, 1);
+            }
+            expect(root.querySelector('lms-menu[open], .agenda-details')).to.equal(null);
+        });
+    }
+
+    it('mixes each timed tint locally without changing the default surface or card opacity', async () => {
+        const el = await make('day');
+        el.entries = [appointment, { ...appointment, id: 'second', color: '#ff0000' }];
+        el.style.setProperty('--background-color', 'white');
+        await el.updateComplete;
+        const cards = [...el.shadowRoot!.querySelectorAll('lms-calendar-entry')];
+        expect(cards).to.have.length(2);
+        const styles = cards.map((card) => getComputedStyle(card));
+        expect(styles[0].backgroundImage).to.equal('none');
+        expect(styles[0].backgroundColor).to.equal('rgb(255, 255, 255)');
+        el.style.setProperty('--entry-timed-background', '#eee');
+        el.style.setProperty('--entry-timed-tint', '8%');
+        expect(styles[0].backgroundColor).to.equal('rgb(238, 238, 238)');
+        expect(styles[0].backgroundImage).to.include('linear-gradient');
+        expect(styles[0].backgroundImage).not.to.equal(styles[1].backgroundImage);
+        expect(styles[0].opacity).to.equal('1');
     });
 });

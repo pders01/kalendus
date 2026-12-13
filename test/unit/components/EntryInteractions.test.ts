@@ -173,6 +173,30 @@ describe('opt-in timed entry interactions', () => {
         });
     }
 
+    it('centers compact themed grips without narrowing the resize hit area', async () => {
+        const { calendar, card, scale, requests } = await setup();
+        controller = enableEntryInteractions(calendar);
+        const box = card().getBoundingClientRect();
+        const x = box.left + 12;
+        const y = box.top + 3;
+        await pointerAt([x, y]);
+        const grip = getComputedStyle(card(), '::after');
+        expect(grip.width).to.equal('24px');
+        expect(grip.borderTopColor).to.equal(grip.color);
+        expect(parseFloat(grip.marginInlineStart)).to.be.closeTo(
+            parseFloat(grip.marginInlineEnd),
+            1,
+        );
+        calendar.style.setProperty('--entry-resize-grip-width', '16px');
+        calendar.style.setProperty('--entry-resize-grip-color', 'red');
+        expect(grip.width).to.equal('16px');
+        expect(grip.borderTopColor).to.equal('rgb(255, 0, 0)');
+        await press();
+        await pointerAt([x, y + scale * 15]);
+        await release();
+        expect(requests[0].operation).to.deep.equal({ kind: 'resize', edge: 'start' });
+    });
+
     for (const edge of ['start', 'end'] as const) {
         it(`resizes only the ${edge} endpoint`, async () => {
             const { calendar, card, scale, requests } = await setup();

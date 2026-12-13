@@ -19,4 +19,6 @@ export interface CalendarState {
 export interface CalendarEntryRequest {
     entry: CalendarEntry;
     eventId?: string;
+    /** Activation only: viewport snapshot of the invoking card or row, not a live anchor. */
+    anchorRect?: DOMRectReadOnly;
 }

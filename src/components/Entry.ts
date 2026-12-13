@@ -102,6 +102,7 @@ export default class Entry extends LitElement {
             width: var(--_span-width, var(--entry-width, 100%));
             margin-inline-start: var(--entry-margin-inline-start, var(--entry-margin-left, 0));
             background-color: var(--entry-background-color);
+            background-image: var(--_timed-fill, none);
             color: var(--entry-readable-color, var(--text-color, CanvasText));
             border: var(--entry-border, none);
             /* When a handle is present, remove the start border so the
@@ -466,7 +467,8 @@ export default class Entry extends LitElement {
             inline-size: calc(100% - 1em);
             padding: 0.2em 0.3em;
             border: 1px solid var(--separator-light, GrayText);
-            background: var(--background-color, Canvas);
+            background: var(--entry-background-color, Canvas);
+            background-image: var(--_timed-fill, none);
             color: var(--text-color, CanvasText);
             pointer-events: auto;
             min-block-size: max(24px, var(--entry-min-height, 24px));

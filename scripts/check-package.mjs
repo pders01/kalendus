@@ -564,7 +564,7 @@ calendar.addEventListener('calendar-state-change', event => {
     console.log(state.range.start, state.range.end, calendar.visibleRange, calendar.rangeTitle);
 });
 calendar.addEventListener('entry-activate', event => {
-    console.log(event.detail.entry.id);
+    console.log(event.detail.entry.id, event.detail.anchorRect?.top);
     event.preventDefault();
 });
 calendar.addEventListener('entries-invalid', event => {
