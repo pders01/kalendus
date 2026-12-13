@@ -721,14 +721,22 @@ test('keeps the focused timed row visible when the panel changes scroll containe
     page,
     browserName,
 }) => {
-    const size = (height: number) => page.setViewportSize({ width: 360, height });
-    await size(640);
+    await page.setViewportSize({ width: 360, height: 640 });
     await page.goto(
         `${story('calendar-viewport-matrix--week')}&args=events:dense;locale:ar;fontSize:24`,
     );
     const calendar = page.locator('lms-calendar');
     const timeline = calendar.locator('lms-calendar-week .timeline');
     const group = calendar.locator('.time-group').last();
+    await expect(group).toBeVisible();
+    // The toolbar's height varies with platform fonts. Straddle the timeline
+    // container's 14em breakpoint, not a particular pair of viewport heights.
+    const { short, tall } = await calendar.locator('.timeline-body').evaluate((body) => {
+        const outside = window.innerHeight - body.getBoundingClientRect().height;
+        const em = parseFloat(getComputedStyle(body).fontSize);
+        return { short: Math.round(outside + 13 * em), tall: Math.round(outside + 15 * em) };
+    });
+    await page.setViewportSize({ width: 360, height: short });
     await group.scrollIntoViewIfNeeded();
     await group.focus();
     const before = await timeline.evaluate((el) => el.scrollTop);
@@ -736,15 +744,16 @@ test('keeps the focused timed row visible when the panel changes scroll containe
     const panel = calendar.locator('#timed-panel');
     const rows = panel.locator('#agenda-events');
     const last = rows.locator('.agenda-event').last();
+    await expect(rows).toHaveCSS('overflow-y', 'visible');
     await expect(panel.getByRole('heading')).toBeFocused();
     const tab = buttonTab(browserName);
     const steps = 1 + (await rows.locator('.agenda-event').count());
     for (let i = 0; i < steps; i++) await page.keyboard.press(tab);
     await expect(last).toBeFocused();
     await expect(last).toBeInViewport({ ratio: 0.8 });
-    for (const height of [685, 640]) {
-        await size(height);
-        await expect(rows).toHaveCSS('overflow-y', height === 685 ? 'auto' : 'visible');
+    for (const height of [tall, short]) {
+        await page.setViewportSize({ width: 360, height });
+        await expect(rows).toHaveCSS('overflow-y', height === tall ? 'auto' : 'visible');
         await expect(last).toBeInViewport({ ratio: 0.99 });
         await expect(last).toBeFocused();
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
