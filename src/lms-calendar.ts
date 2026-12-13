@@ -31,6 +31,7 @@ import {
     isValidCalendarDate,
     isValidCalendarTime,
     civilDayDifference,
+    minutes,
     normalizeEntries,
     expandEntries,
     civilDateKey,
@@ -78,7 +79,6 @@ function resolveDirection(locale: string): 'ltr' | 'rtl' {
 
 // ── Derived type for expanded (multi-day) entries ──────────────────────
 type ExpandedCalendarEntry = ModelExpandedEntry & {
-    originalStartDate?: CalendarDate;
     originalIndex: number;
     sourceEntry: CalendarEntry;
     canonicalEntry: CalendarEntry;
@@ -423,14 +423,7 @@ export default class LMSCalendar extends LitElement {
                the real constraint — not the min-content height. */
             min-height: 0;
 
-            --shadow-sm: none;
-            --shadow-md: none;
             --shadow-lg: none;
-            --shadow-hv: none;
-
-            --breakpoint-xs: 425px;
-            --breakpoint-sm: 768px;
-            --breakpoint-md: 1024px;
 
             /* Match Canvas in the embedding page's used color scheme. */
             --separator-light: color-mix(in srgb, CanvasText 10%, transparent);
@@ -450,7 +443,6 @@ export default class LMSCalendar extends LitElement {
             --transition-speed: 0s;
             --hover-bg: transparent;
             --focus-bg: transparent;
-            --peek-active-bg: transparent;
             --context-bg: transparent;
             --active-indicator-bg: transparent;
             --active-indicator-shadow: none;
@@ -459,11 +451,6 @@ export default class LMSCalendar extends LitElement {
             --float-text-bg: transparent;
             --float-text-border-radius: 0;
             --float-text-shadow: none;
-
-            /* Menu animation tokens */
-            --menu-transform-origin: scale(1);
-            --menu-transform-active: scale(1);
-            --export-hover-opacity: 1;
 
             --height: 100%;
             --width: 100%;
@@ -475,15 +462,12 @@ export default class LMSCalendar extends LitElement {
             --entry-border-radius: 0;
             --entry-background-color: transparent;
             --entry-color: inherit;
-            --entry-highlight-color: rgba(0, 0, 0, 0.08);
             --entry-highlight-color: color-mix(in srgb, var(--primary-color) 12%, transparent);
             --entry-focus-color: var(--primary-color);
             --entry-padding: 0.15em 0.3em;
             --entry-gap: 0.25em;
 
             /* Month view dot indicator tokens */
-            --entry-dot-size: 6px;
-            --entry-dot-margin: 0.25em;
             --entry-month-background: transparent;
             --entry-month-padding: 0.05em 0.25em 0.05em 0;
             --entry-time-align: right;
@@ -493,10 +477,8 @@ export default class LMSCalendar extends LitElement {
             --entry-title-wrap: nowrap;
             --entry-time-font-size: 0.85em;
             --entry-time-opacity: 1;
-            --title-column-weight: inherit;
 
             /* Entry density mode tokens */
-            --entry-compact-show-time: none;
             --entry-layout: row;
             --entry-align: flex-start;
 
@@ -535,7 +517,6 @@ export default class LMSCalendar extends LitElement {
             /* Grid template tokens */
             --calendar-grid-columns-day: var(--time-column-width) 1fr;
             --calendar-grid-columns-week: var(--time-column-width) repeat(7, 1fr);
-            --calendar-grid-columns-month: repeat(7, 1fr);
 
             /* Calculated heights */
             --view-container-height: 100%;
@@ -547,9 +528,7 @@ export default class LMSCalendar extends LitElement {
             --day-padding: 0.5em;
             --all-day-row-height: max(24px, 1.5rem);
             --day-all-day-font-size: 0.875rem;
-            --day-all-day-margin: 0 1.25em 0 4.25em;
             --hour-text-align: center;
-            --indicator-top: -0.6em;
             --calendar-border-color: var(--separator-light);
             --separator-border: 1px solid var(--separator-light);
             --sidebar-border: 1px solid var(--separator-light);
@@ -558,42 +537,28 @@ export default class LMSCalendar extends LitElement {
             --hour-indicator-font-size: 0.8125em;
             --hour-indicator-color: var(--header-text-color, var(--_muted-color));
             --day-label-font-weight: inherit;
-            --day-label-name-font-size: 0.75em;
-            --day-label-number-font-size: 1.125em;
             --day-label-number-font-weight: inherit;
-            --day-label-gap: 0.15em;
 
             --header-height: 3.5em;
-            --header-height-mobile: 4.5em;
             --header-info-padding-inline-start: var(--header-info-padding-left, 1em);
             --header-text-color: inherit;
             --header-buttons-padding-inline-end: var(--header-buttons-padding-right, 1em);
-            --button-padding: 0.75em;
-            --button-border-radius: var(--border-radius-sm);
 
             --month-day-gap: 1px;
             --indicator-color: currentColor;
             --indicator-font-weight: inherit;
-            --indicator-backdrop-filter: none;
             --month-indicator-border-radius: 0;
-            --indicator-padding: 0.25em;
-            --indicator-margin-bottom: 0.25em;
 
             --menu-min-width: 17.5em;
             --menu-max-width: 20em;
             --menu-header-padding: 0.75em 1em;
             --menu-content-padding: 1em;
-            --menu-item-padding: 0.75em;
-            --menu-item-margin-bottom: 0.75em;
             --menu-item-font-weight: inherit;
             --menu-button-size: 2em;
             --menu-button-padding: 0.5em;
             --menu-title-font-size: 0.875em;
             --menu-title-font-weight: inherit;
             --menu-content-font-size: 0.875em;
-            --menu-detail-label-min-width: 4em;
-            --menu-detail-label-font-size: 0.8125em;
-            --menu-detail-gap: 0.5em;
 
             /* Year view tokens */
             /* Wide Year grids fit columns intrinsically; explicit consumer
@@ -618,8 +583,6 @@ export default class LMSCalendar extends LitElement {
             --current-day-color: Canvas;
             --current-day-font-weight: inherit;
             --current-day-hover-opacity: 1;
-            --current-dot-bg: Canvas;
-            --year-heatmap-4-text: inherit;
 
             /* Year view — calendar week column */
             --year-cw-width: 1.8em;
@@ -1062,7 +1025,6 @@ export default class LMSCalendar extends LitElement {
             --entry-gap: 0.15em;
             --entry-line-height: 1.15;
             --entry-min-height: 1.1em;
-            --entry-compact-show-time: none;
         }
 
         :host([data-calendar-size='medium']) {
@@ -1070,12 +1032,10 @@ export default class LMSCalendar extends LitElement {
             --entry-padding: 0.15em 0.25em;
             --entry-gap: 0.2em;
             --entry-line-height: 1.2;
-            --entry-compact-show-time: none;
         }
 
         :host([data-calendar-size='large']) {
             --entry-font-size: var(--entry-font-size-lg);
-            --entry-compact-show-time: inline;
         }
     `;
 
@@ -1298,7 +1258,7 @@ export default class LMSCalendar extends LitElement {
     /** Scroll a measured Day/Week timeline only. Later requests supersede earlier ones. */
     public async scrollToTime(time: CalendarTime | 'now'): Promise<boolean> {
         if (!this.isConnected || (time !== 'now' && !isValidCalendarTime(time))) return false;
-        const target = time === 'now' ? time : time.hour * 60 + time.minute;
+        const target = time === 'now' ? time : minutes(time);
         await this.updateComplete;
         const view = this._timeGridHost;
         if (!view) return false;
@@ -1340,7 +1300,7 @@ export default class LMSCalendar extends LitElement {
                 ? target
                 : target === 'now'
                   ? localMinute(new Date())
-                  : target.hour * 60 + target.minute;
+                  : minutes(target);
         const inset = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
         scroller.scrollTop = Math.round(
             inset + minute * scale - (target === 'now' ? scroller.clientHeight / 2 : 0),
@@ -1682,7 +1642,6 @@ export default class LMSCalendar extends LitElement {
         this._expandedEntries = expanded.map((entry) => ({
             ...entry,
             originalIndex: order.get(entry.occurrenceId) ?? 0,
-            originalStartDate: entry.sourceEntry.date.start,
             sourceEntry: entry.sourceEntry as CalendarEntry,
             canonicalEntry: entry.canonicalEntry as CalendarEntry,
         }));
@@ -2175,57 +2134,36 @@ export default class LMSCalendar extends LitElement {
         slot,
         inlineStyle,
         entry,
-        isContinuation = false,
         density,
         displayMode = 'default',
-        floatText = false,
         spanClass,
     }: {
         index: number;
         slot: string;
         inlineStyle: string;
-        entry: Partial<CalendarEntry> & {
-            sourceEntry?: CalendarEntry;
-            canonicalEntry?: CalendarEntry;
-            sourceId?: string;
-            occurrenceId?: string;
-            segmentId?: string;
-            accessibility?: {
-                tabIndex: number;
-                role: 'button';
-                ariaLabel: string;
-            };
-        };
-        isContinuation?: boolean;
+        entry: ExpandedCalendarEntry & Pick<LMSCalendarEntry, 'accessibility'>;
         density?: 'compact' | 'standard' | 'full';
         displayMode?: 'default' | 'month-dot' | 'month-span' | 'time-mark';
-        floatText?: boolean;
         spanClass?: string;
     }) {
-        // Determine density based on event duration and context if not explicitly set
-        const determinedDensity = density || this._determineDensity(entry);
-
-        const canonicalEntry =
-            entry.canonicalEntry ?? entry.sourceEntry ?? (entry as CalendarEntry);
-        const eventId = entry.sourceId ?? entry.id;
+        const eventId = entry.sourceId;
         return {
-            key: entry.segmentId ?? `${entry.occurrenceId ?? eventId ?? index}@${slot}`,
+            key: entry.segmentId,
             template: html`
             <lms-calendar-entry
-                data-event-id=${eventId ?? ''}
+                data-event-id=${eventId}
                 class=${`_${index}${spanClass ? ` ${spanClass}` : ''}`}
                 slot=${slot}
                 style=${inlineStyle}
                 .time=${entry.time}
-                .heading=${entry.heading ?? ''}
+                .heading=${entry.heading}
                 .content=${entry.content}
-                .isContinuation=${entry.isContinuation ?? isContinuation}
+                .isContinuation=${entry.isContinuation}
                 .date=${entry.date}
-                .density=${determinedDensity}
+                .density=${density ?? this._determineDensity(entry)}
                 .displayMode=${displayMode}
-                .floatText=${floatText}
                 .accessibility=${entry.accessibility}
-                .canonicalEntry=${canonicalEntry}
+                .canonicalEntry=${entry.canonicalEntry}
                 .eventId=${eventId}
                 .locale=${this.locale}
                 .localeVersion=${this._localeVersion}
@@ -2244,9 +2182,7 @@ export default class LMSCalendar extends LitElement {
     private _determineDensity(entry: Partial<CalendarEntry>): 'compact' | 'standard' | 'full' {
         if (!entry.time) return 'compact'; // Default to compact for month view
 
-        const durationMinutes =
-            (entry.time.end.hour - entry.time.start.hour) * 60 +
-            (entry.time.end.minute - entry.time.start.minute);
+        const durationMinutes = minutes(entry.time.end) - minutes(entry.time.start);
 
         // For non-overlapping events, use duration-based density
         if (durationMinutes < 30) {
@@ -2801,7 +2737,6 @@ export default class LMSCalendar extends LitElement {
                         accessibility,
                     },
                     density: 'standard',
-                    floatText: false,
                 }),
             ];
         });

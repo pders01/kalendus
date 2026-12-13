@@ -181,7 +181,7 @@ export function civilDayDifference(start: CivilDate, end: CivilDate): number {
     return dayNumber(end) - dayNumber(start);
 }
 
-function minutes(time: ModelTime): number {
+export function minutes(time: ModelTime): number {
     return time.hour * 60 + time.minute;
 }
 
