@@ -956,6 +956,27 @@ describe('Expo bridge protocol and generated shell (no native runtime)', () => {
             expect(press.detail).not.to.have.property('anchorRect');
             expect(press.detail.entry).to.deep.equal(entry);
         });
+        it('delegates activation without sending browser geometry to protocol v2', async () => {
+            const f = fixture();
+            f.connect();
+            await f.boot();
+            const next = snapshot();
+            next.capabilities.entryActivation = true;
+            await f.apply(next);
+            const detail = { entry, eventId: entry.id, anchorRect: { top: 42, left: 18 } };
+            const activate = (payload: unknown) => {
+                const event = new DetailEvent('entry-activate', payload, { cancelable: true });
+                f.cal.dispatchEvent(event);
+                return event.defaultPrevented;
+            };
+            expect(activate(null)).to.equal(false);
+            expect(activate({ ...detail, entry: null })).to.equal(false);
+            expect(activate(detail)).to.equal(true);
+            expect(detail.anchorRect.top).to.equal(42);
+            const messages = f.decoded().filter((m) => m.name === 'entry-activate');
+            expect(messages).to.have.length(1);
+            expect(messages[0].detail).to.deep.equal({ entry, eventId: entry.id });
+        });
         it('does not cancel export if native transport throws', async () => {
             const f = fixture();
             f.connect();

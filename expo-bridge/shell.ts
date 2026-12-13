@@ -194,14 +194,14 @@ for (const name of ['open-menu', 'expand', 'switchview', 'switchdate', 'jumptoda
 cal.addEventListener('entry-activate', (event) => {
     if (!configured || !capabilities.entryActivation || !event.cancelable || event.defaultPrevented)
         return;
-    if (
-        send({
-            type: 'event',
-            name: 'entry-activate',
-            detail: (event as CustomEvent<unknown>).detail,
-        })
-    )
-        event.preventDefault();
+    const detail = (event as CustomEvent<unknown>).detail;
+    if (!detail || typeof detail !== 'object') return;
+    // Protocol v2 accepts only the canonical request, not the WebView's anchorRect.
+    const request = {
+        entry: Reflect.get(detail, 'entry'),
+        eventId: Reflect.get(detail, 'eventId'),
+    };
+    if (send({ type: 'event', name: 'entry-activate', detail: request })) event.preventDefault();
 });
 cal.addEventListener('export-entry', (event) => {
     if (!configured || !capabilities.exportICS || !event.cancelable || event.defaultPrevented)

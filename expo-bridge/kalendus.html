@@ -401,11 +401,14 @@
   cal.addEventListener("entry-activate", (event) => {
     if (!configured || !capabilities.entryActivation || !event.cancelable || event.defaultPrevented)
       return;
-    if (send({
-      type: "event",
-      name: "entry-activate",
-      detail: event.detail
-    }))
+    const detail = event.detail;
+    if (!detail || typeof detail !== "object")
+      return;
+    const request = {
+      entry: Reflect.get(detail, "entry"),
+      eventId: Reflect.get(detail, "eventId")
+    };
+    if (send({ type: "event", name: "entry-activate", detail: request }))
       event.preventDefault();
   });
   cal.addEventListener("export-entry", (event) => {
