@@ -328,6 +328,38 @@ test('a pointer reveal marks the card briefly without moving focus or opening it
     await expect(calendar.locator('lms-menu[open]')).toHaveCount(1);
 });
 
+test('exposes the first Month appointment without shrinking the date grid in short and tall phones', async ({
+    page,
+}) => {
+    const calendar = await phoneSchedule(page, 'month');
+    const month = calendar.locator('lms-calendar-month[compact]');
+    const selected = month.locator('.indicator[data-date="2026-9-2"]');
+    const first = calendar.locator('.agenda-event').first();
+    for (const [width, height] of [
+        [320, 568],
+        [390, 844],
+    ]) {
+        await page.setViewportSize({ width, height });
+        await expect(first).toContainText('Birthday');
+        await expect(first).toBeInViewport({ ratio: 0.99 });
+        await expect(month.locator('.indicator')).toHaveCount(42);
+        expect((await selected.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await calendar.locator('.calendar-view').evaluate((el) => el.scrollTop)).toBe(0);
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
+    await selected.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(calendar.locator('.agenda-count')).toContainText('0 events');
+    await selected.tap();
+    await expect(first).toBeInViewport({ ratio: 0.99 });
+    await calendar.locator('.agenda-event').last().focus();
+    expect(await calendar.locator('.calendar-view').evaluate((el) => el.scrollTop)).toBeGreaterThan(
+        0,
+    );
+});
+
 test('fits a complete touch week in Year before resorting to horizontal panning', async ({
     page,
 }, info) => {

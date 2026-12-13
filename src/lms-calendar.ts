@@ -780,6 +780,23 @@ export default class LMSCalendar extends LitElement {
             font-size: 0.8em;
             color: var(--header-text-color, inherit);
         }
+        /* In a short, compact Month keep the first appointment in view.
+           Spend header whitespace rather than shrinking date or row targets. */
+        [data-short] lms-calendar-month[compact] + .date-agenda {
+            padding-block-start: 0.35em;
+            & > header {
+                padding-block-end: 0;
+            }
+            & > header > div {
+                display: flex;
+                align-items: baseline;
+                flex-wrap: wrap;
+                column-gap: 0.5em;
+            }
+            & .agenda-group {
+                margin-block: 0.2em;
+            }
+        }
         .agenda-action {
             flex-shrink: 0;
             min-block-size: 32px;
@@ -1504,6 +1521,7 @@ export default class LMSCalendar extends LitElement {
                 if (w !== this._calendarWidth) this._calendarWidth = w;
                 const font = parseFloat(getComputedStyle(this).fontSize) || 16;
                 this._compactMonth = w < Math.max(768, font * 48);
+                container.toggleAttribute('data-short', entry.contentRect.height < 30 * font);
                 // The panel and its rows trade scrolling at 14em. Keep the
                 // focused control in sight without moving the underlying grid.
                 const focus = this.shadowRoot?.activeElement;
